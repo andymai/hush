@@ -6,7 +6,7 @@ use super::{pixels, poll, Failure, Pointer, Presenter, Rect, Wake};
 use crate::overlay::render::{to_bgra, BOTTOM_MARGIN, SURFACE_HEIGHT, SURFACE_WIDTH};
 use anyhow::Context;
 use smithay_client_toolkit::{
-    compositor::{CompositorHandler, CompositorState, Region},
+    compositor::{CompositorHandler, CompositorState, FrameCallbackData, Region},
     delegate_dispatch2, delegate_registry,
     output::{OutputHandler, OutputState},
     registry::{ProvidesRegistryState, RegistryState},
@@ -259,7 +259,7 @@ impl State {
         let surface = shown.layer.wl_surface();
         surface.set_buffer_scale(frame.scale);
         surface.damage_buffer(0, 0, width, height);
-        surface.frame(&self.handle, surface.clone());
+        surface.frame(&self.handle, FrameCallbackData(surface.clone()));
         if buffer.attach_to(surface).is_ok() {
             shown.layer.commit();
             shown.waiting = true;
