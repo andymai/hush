@@ -6,9 +6,8 @@ use super::{pixels, poll, Failure, Pointer, Presenter, Rect, Wake};
 use crate::overlay::render::{to_bgra, BOTTOM_MARGIN, SURFACE_HEIGHT, SURFACE_WIDTH};
 use anyhow::Context;
 use smithay_client_toolkit::{
-    compositor::{CompositorHandler, CompositorState, Region},
-    delegate_compositor, delegate_layer, delegate_output, delegate_pointer, delegate_registry,
-    delegate_seat, delegate_shm,
+    compositor::{CompositorHandler, CompositorState, FrameCallbackData, Region},
+    delegate_dispatch2, delegate_registry,
     output::{OutputHandler, OutputState},
     registry::{ProvidesRegistryState, RegistryState},
     registry_handlers,
@@ -260,7 +259,7 @@ impl State {
         let surface = shown.layer.wl_surface();
         surface.set_buffer_scale(frame.scale);
         surface.damage_buffer(0, 0, width, height);
-        surface.frame(&self.handle, surface.clone());
+        surface.frame(&self.handle, FrameCallbackData(surface.clone()));
         if buffer.attach_to(surface).is_ok() {
             shown.layer.commit();
             shown.waiting = true;
@@ -433,13 +432,8 @@ impl ProvidesRegistryState for State {
     registry_handlers![OutputState, SeatState];
 }
 
-delegate_compositor!(State);
-delegate_output!(State);
-delegate_shm!(State);
-delegate_layer!(State);
+delegate_dispatch2!(State);
 delegate_registry!(State);
-delegate_seat!(State);
-delegate_pointer!(State);
 
 /// A socket error means the compositor went away; anything else is a fault.
 fn wayland_failure(error: WaylandError) -> Failure {
