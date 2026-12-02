@@ -7,8 +7,7 @@ use crate::overlay::render::{to_bgra, BOTTOM_MARGIN, SURFACE_HEIGHT, SURFACE_WID
 use anyhow::Context;
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState, Region},
-    delegate_compositor, delegate_layer, delegate_output, delegate_pointer, delegate_registry,
-    delegate_seat, delegate_shm,
+    delegate_dispatch2, delegate_registry,
     output::{OutputHandler, OutputState},
     registry::{ProvidesRegistryState, RegistryState},
     registry_handlers,
@@ -433,13 +432,8 @@ impl ProvidesRegistryState for State {
     registry_handlers![OutputState, SeatState];
 }
 
-delegate_compositor!(State);
-delegate_output!(State);
-delegate_shm!(State);
-delegate_layer!(State);
+delegate_dispatch2!(State);
 delegate_registry!(State);
-delegate_seat!(State);
-delegate_pointer!(State);
 
 /// A socket error means the compositor went away; anything else is a fault.
 fn wayland_failure(error: WaylandError) -> Failure {
