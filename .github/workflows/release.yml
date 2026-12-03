@@ -329,6 +329,8 @@ jobs:
         with:
           pkgname: hush-voice-bin
           pkgbuild: ./PKGBUILD
+          # Builds the package with makepkg in the action's Arch container before the push.
+          test: true
           commit_username: Andy Aragon
           commit_email: hi@andymai.com
           ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
