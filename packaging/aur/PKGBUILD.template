@@ -13,8 +13,10 @@ depends=(
   'libglvnd' 'wayland' 'libxkbcommon' 'libxkbcommon-x11'
   'libxcb' 'libxcursor' 'libxext' 'libxi' 'libxinerama' 'libxrandr' 'libxrender' 'libxxf86vm'
 )
+# Loaded with dlopen. Without it the settings window uses its built-in font.
+optdepends=('fontconfig: the desktop interface font in the settings window')
 # These AUR packages are other programs that also install /usr/bin/hush.
-conflicts=('hush' 'hush-bin' 'hush-git' 'hush-shell')
+conflicts=('hush' 'hush-bin' 'hush-git' 'hush-shell' 'hush-mic' 'hush-mic-bin')
 # Ship the release binary unchanged, with its symbols, and make no -debug package.
 options=('!strip' '!debug')
 source=("https://github.com/andymai/hush/releases/download/v${pkgver}/hush-${pkgver}-x86_64-linux.tar.gz")
