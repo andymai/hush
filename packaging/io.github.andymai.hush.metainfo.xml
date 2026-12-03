@@ -91,6 +91,14 @@
   </screenshots>
 
   <releases>
+    <release version="1.21.1" date="2026-12-03" type="stable">
+      <description>
+        <p>Bug Fixes</p>
+        <ul>
+          <li>Complete the AUR package before its first publish</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.21.0" date="2026-11-28" type="stable">
       <description>
         <p>Features</p>
@@ -161,14 +169,6 @@
         <p>Features</p>
         <ul>
           <li>A language model step finds Ollama, takes a key, and tests the choice</li>
-        </ul>
-      </description>
-    </release>
-    <release version="1.17.0" date="2026-11-27" type="stable">
-      <description>
-        <p>Features</p>
-        <ul>
-          <li>Hush settings saves API keys in the keyring, or in the sandbox's .env</li>
         </ul>
       </description>
     </release>
