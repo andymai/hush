@@ -72,6 +72,7 @@ The [feature guide](https://github.com/andymai/hush/blob/main/docs/features.md) 
 |---|---|
 | Flatpak (KDE Plasma 6, GNOME 48 or later) | Open [the install file](https://andymai.github.io/hush/io.github.andymai.hush.flatpakref) with your software center, or run `flatpak install --from https://andymai.github.io/hush/io.github.andymai.hush.flatpakref`. See [INSTALL.md](https://github.com/andymai/hush/blob/main/INSTALL.md#flatpak) |
 | Fedora (COPR) | `sudo dnf copr enable veroz/hush && sudo dnf install hush` |
+| Arch Linux (AUR) | `yay -S hush-voice-bin`, or any AUR helper |
 | Release files | Download the `.deb`, `.rpm`, `AppImage`, or tarball from the [latest release](https://github.com/andymai/hush/releases/latest), and see [INSTALL.md](https://github.com/andymai/hush/blob/main/INSTALL.md#release-files) |
 | Install script (Ubuntu, Debian, Fedora, openSUSE, Arch, and most others) | `curl -fsSL https://raw.githubusercontent.com/andymai/hush/main/install.sh \| sh` |
 | NixOS (flake) | `nix profile install github:andymai/hush`, and see [INSTALL.md](https://github.com/andymai/hush/blob/main/INSTALL.md#nix-and-nixos) for the system module |

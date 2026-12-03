@@ -20,7 +20,7 @@ Each release also has a source archive, `hush-<version>-vendored.tar.xz`. It
 holds the source at the tag and the crates that the build needs, so
 `cargo build --offline --frozen` needs no network.
 
-Four other ways install Hush:
+Five other ways install Hush:
 
 - `install.sh` picks the `.deb` on Debian and Ubuntu, the `.rpm` on Fedora,
   RHEL, and openSUSE, and the tarball on every other distribution. The tarball
@@ -28,6 +28,9 @@ Four other ways install Hush:
   install that release.
 - COPR builds an `.rpm` from the release tarball. Run
   `sudo dnf copr enable veroz/hush && sudo dnf install hush`.
+- The AUR package `hush-voice-bin` installs the release tarball on Arch Linux.
+  Run `yay -S hush-voice-bin` with an AUR helper, or
+  `git clone https://aur.archlinux.org/hush-voice-bin.git && cd hush-voice-bin && makepkg -si`.
 - The [Nix flake](#nix-and-nixos) builds Hush from source.
 - Hush's [Flatpak repository](#flatpak) gets each release, and Bazaar and
   other Flatpak stores list Hush from it.
@@ -49,7 +52,7 @@ in the `lib/hush` folder next to it:
 
 | Install | Binary | Libraries |
 |---|---|---|
-| `.deb`, `.rpm`, COPR | `/usr/bin/hush` | `/usr/lib/hush` |
+| `.deb`, `.rpm`, COPR, AUR | `/usr/bin/hush` | `/usr/lib/hush` |
 | Tarball | `bin/hush` | `lib/hush` |
 | `install.sh` with the tarball | `~/.local/bin/hush` | `~/.local/lib/hush` |
 | AppImage | `usr/bin/hush` in the image | `usr/lib/hush` in the image |
