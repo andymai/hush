@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.1](https://github.com/andymai/hush/compare/v1.21.0...v1.21.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **packaging:** complete the AUR package before its first publish ([#426](https://github.com/andymai/hush/issues/426)) ([e12bc9a](https://github.com/andymai/hush/commit/e12bc9aa7c8ace0d4f8d3bee3b78db486f305696))
+
 ## [1.21.0](https://github.com/andymai/hush/compare/v1.20.5...v1.21.0) (2026-11-28)
 
 
