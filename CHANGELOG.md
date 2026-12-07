@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.2](https://github.com/andymai/hush/compare/v1.21.1...v1.21.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** bump serde_json to 1.0.157 ([#428](https://github.com/andymai/hush/issues/428)) ([1e92e46](https://github.com/andymai/hush/commit/1e92e46cb729af59dea59e7746469a0eeb2b2f60))
+
 ## [1.21.1](https://github.com/andymai/hush/compare/v1.21.0...v1.21.1) (2026-12-03)
 
 
