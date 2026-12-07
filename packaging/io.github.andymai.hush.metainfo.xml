@@ -91,6 +91,14 @@
   </screenshots>
 
   <releases>
+    <release version="1.21.2" date="2026-12-07" type="stable">
+      <description>
+        <p>Bug Fixes</p>
+        <ul>
+          <li>Bump serde_json to 1.0.157</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.21.1" date="2026-12-03" type="stable">
       <description>
         <p>Bug Fixes</p>
@@ -161,14 +169,6 @@
         <p>Features</p>
         <ul>
           <li>A Get a key button, and settings copy that talks to you</li>
-        </ul>
-      </description>
-    </release>
-    <release version="1.18.0" date="2026-11-27" type="stable">
-      <description>
-        <p>Features</p>
-        <ul>
-          <li>A language model step finds Ollama, takes a key, and tests the choice</li>
         </ul>
       </description>
     </release>
