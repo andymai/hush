@@ -124,7 +124,7 @@ futures-util = "0.3" # Streaming download bodies
 # build.rs puts them in target/<profile>/lib/hush. Builds set
 # TRANSCRIBE_CMAKE_ARGS to -DTRANSCRIBE_USE_SYSTEM_BLAS=OFF (Makefile, CI), so no
 # OpenBLAS is linked.
-transcribe-cpp = { version = "0.4.1", default-features = false, features = [
+transcribe-cpp = { version = "0.5.2", default-features = false, features = [
   "dynamic-backends",
 ] }
 
