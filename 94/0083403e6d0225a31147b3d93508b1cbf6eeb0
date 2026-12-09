@@ -1,0 +1,24 @@
+build.rs
+  s_dc8e4749a891c6::t_c5aa9452844499 121
+INSTALL.md
+  s_dc8e4749a891c6::t_59ddc64d9800bf 290
+  s_dc8e4749a891c6::t_0216b8beeaaf81 298
+src/transcription/device.rs
+  s_dc8e4749a891c6::t_309282338b1541 403-413
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "940083403e6d0225a31147b3d93508b1cbf6eeb0",
+  "prompts": {},
+  "sessions": {
+    "s_dc8e4749a891c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6c40bbaa-67e6-4bac-8361-9ff44cff97f7",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
