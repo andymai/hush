@@ -1,0 +1,20 @@
+src/text_processing/hook.rs
+  s_dc8e4749a891c6::t_c8fc2ad912d3c8 440-441
+  s_dc8e4749a891c6::t_794469fb5f3fbb 412,415
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "02f6e23b1cc44c17094e6bd002e589a77043847b",
+  "prompts": {},
+  "sessions": {
+    "s_dc8e4749a891c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6c40bbaa-67e6-4bac-8361-9ff44cff97f7",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
