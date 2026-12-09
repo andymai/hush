@@ -118,7 +118,7 @@ fn mark(marker: &Path, runtime: &Path, started: SystemTime) -> std::io::Result<(
 }
 
 /// The files that run: each library under the name that the loader asks for
-/// (its soname, such as libggml.so.0), and each backend module. The link-time
+/// (its soname, such as libggml.so.1), and each backend module. The link-time
 /// names (libggml.so) and the fully versioned files stay out.
 fn copy_runtime(from: &Path, to: &Path) -> std::io::Result<()> {
     match std::fs::remove_dir_all(to) {
