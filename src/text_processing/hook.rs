@@ -409,9 +409,10 @@ mod tests {
     fn gone(pid: &str) -> bool {
         match std::fs::read_to_string(format!("/proc/{}/stat", pid)) {
             Err(_) => true,
+            // X (dead) shows after Z while the reaper frees the process.
             Ok(stat) => stat
                 .rsplit_once(") ")
-                .is_some_and(|(_, rest)| rest.starts_with('Z')),
+                .is_some_and(|(_, rest)| rest.starts_with(['Z', 'X'])),
         }
     }
 
@@ -436,10 +437,10 @@ mod tests {
         let pids = std::fs::read_to_string(&pids).unwrap();
         let deadline = Instant::now() + Duration::from_secs(2);
         for pid in pids.split_whitespace() {
-            while !gone(pid) && Instant::now() < deadline {
+            while !gone(pid) {
+                assert!(Instant::now() < deadline, "process {pid} is still alive");
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
-            assert!(gone(pid), "process {pid} is still alive");
         }
     }
 
