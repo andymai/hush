@@ -400,8 +400,17 @@ mod tests {
         init_backends().unwrap();
         let modules = loaded_modules();
         assert!(modules.cpu.is_some(), "{modules:?}");
-        let dir = modules.dir.unwrap();
-        assert!(dir.join("libggml-base.so.0").is_file(), "{}", dir.display());
+        let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
+        let cpu_module = maps
+            .lines()
+            .filter_map(|line| line.find('/').map(|start| Path::new(&line[start..])))
+            .find(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.starts_with("libggml-cpu"))
+            })
+            .unwrap();
+        assert_eq!(cpu_module.parent(), modules.dir.as_deref(), "{modules:?}");
     }
 
     #[test]

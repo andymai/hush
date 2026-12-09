@@ -287,7 +287,7 @@ sudo pacman -S cuda
 **Build fails with missing library:** the error names the header; install the
 matching `-dev` (Ubuntu) or `-devel` (Fedora) package from the lists above.
 
-**"libtranscribe.so.0.4: cannot open shared object file" or "No ggml backend
+**"libtranscribe.so.0.5: cannot open shared object file" or "No ggml backend
 module loaded":** the binary did not find its libraries in `../lib/hush`. Keep
 `bin/hush` and `lib/hush` together, or install the package again. A binary from
 `cargo install` or a copied binary has no `lib/hush`: use `make install`. See
@@ -295,7 +295,7 @@ module loaded":** the binary did not find its libraries in `../lib/hush`. Keep
 
 **A crash at start with `LD_LIBRARY_PATH` set:** the dynamic loader reads
 `LD_LIBRARY_PATH` before the folder of Hush. When the variable names a folder
-with another `libggml-base.so.0`, `libggml.so.0`, or `libtranscribe.so.0.4`,
+with another `libggml-base.so.1`, `libggml.so.1`, or `libtranscribe.so.0.5`,
 Hush loads that copy. A llama.cpp or whisper.cpp build can leave such a copy,
 and its ggml version does not match. Start Hush without that folder in
 `LD_LIBRARY_PATH`.
