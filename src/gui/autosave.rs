@@ -7,6 +7,7 @@ use crate::config::{paths, transfer, Config};
 use crate::ipc::client::Probe;
 use crate::ipc::DaemonState;
 use crate::text_processing::DomainVocabulary;
+use crate::transcription::engine::model_on_disk;
 use anyhow::{Context, Result};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -445,17 +446,37 @@ pub struct Pending {
     pub provider: Option<LlmSetting>,
 }
 
-/// A close asks for an owed restart at once, unless a broken file or a
-/// silent daemon holds it: a held restart keeps its own pace, so a close
-/// does not start a try each frame.
-pub fn hurry_on_close(held_by_file: bool, held_tries: u32) -> bool {
-    !held_by_file && held_tries == 0
+/// Why a restart waits for the user. A restarted daemon would run in safe
+/// mode on a file that does not load, and would stop without its model.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Hold {
+    /// The configuration file does not load, for this reason
+    File(String),
+    /// The model that the file names is not on disk, such as one that still
+    /// downloads
+    Model,
+}
+
+/// What holds a restart back, from the configuration file as it `loaded`.
+pub fn restart_hold(loaded: &Result<Config>, models_dir: &Path) -> Option<Hold> {
+    match loaded {
+        Err(e) => Some(Hold::File(format!("{:#}", e))),
+        Ok(config) if !model_on_disk(&config.transcription, models_dir) => Some(Hold::Model),
+        Ok(_) => None,
+    }
+}
+
+/// A close asks for an owed restart at once, unless a hold or a silent
+/// daemon keeps it back: a held restart keeps its own pace, so a close does
+/// not start a try each frame.
+pub fn hurry_on_close(held: bool, held_tries: u32) -> bool {
+    !held && held_tries == 0
 }
 
 /// The window owes the daemon a restart that can happen: a change waits and
-/// no broken file holds it back, or a try is under way.
-pub fn restart_owed(pending: bool, file_broken: bool, attempting: bool) -> bool {
-    (pending && !file_broken) || attempting
+/// no hold keeps it back, or a try is under way.
+pub fn restart_owed(pending: bool, held: bool, attempting: bool) -> bool {
+    (pending && !held) || attempting
 }
 
 /// A daemon in safe mode needs a restart once the configuration file loads
@@ -888,6 +909,36 @@ mod tests {
             ..CloseState::default()
         };
         assert_eq!(close_step(close), CloseStep::Close);
+    }
+
+    #[test]
+    fn a_restart_waits_for_a_file_that_loads_and_a_model_on_disk() {
+        let models = tempfile::tempdir().unwrap();
+        let mut config = Config::defaults().unwrap();
+        config
+            .transcription
+            .select_model(crate::transcription::models::ModelSize::Small);
+        assert_eq!(
+            restart_hold(&Ok(config.clone()), models.path()),
+            Some(Hold::Model),
+            "a restarted daemon would stop without its model"
+        );
+        std::fs::write(models.path().join("ggml-small.bin"), b"ggml").unwrap();
+        assert_eq!(restart_hold(&Ok(config.clone()), models.path()), None);
+
+        config.transcription.model_size = "medium".into();
+        config.transcription.backend = TranscriptionBackend::Groq;
+        assert_eq!(
+            restart_hold(&Ok(config), models.path()),
+            None,
+            "a cloud service loads no model"
+        );
+
+        let broken = Err(anyhow::anyhow!("Invalid config file"));
+        assert_eq!(
+            restart_hold(&broken, models.path()),
+            Some(Hold::File("Invalid config file".into()))
+        );
     }
 
     #[test]

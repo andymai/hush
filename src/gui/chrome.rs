@@ -450,6 +450,14 @@ pub fn footer(gui: &mut Gui, ui: &mut Ui) {
                 small(),
                 colours.muted,
             );
+        } else if gui.restart_waits_for_model() {
+            widgets::icon(ui, icons::DOWNLOAD, colours.muted);
+            widgets::text(
+                ui,
+                "Your change applies once the model is downloaded",
+                small(),
+                colours.muted,
+            );
         } else if gui.restart_waits_for_take() {
             widgets::icon(ui, icons::MIC, colours.muted);
             widgets::text(

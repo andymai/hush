@@ -37,7 +37,7 @@ use crate::transcription::models::{ModelManager, ModelSize};
 use anyhow::{Context, Result};
 use autosave::{
     close_step, daemon_reads_a_change, CloseFlow, CloseState, CloseStep, Daemon, Debounce,
-    Feedback, Files, Pending, Undo,
+    Feedback, Files, Hold, Pending, Undo,
 };
 use capture::{Capture, Outcome};
 use meter::Meter;
@@ -228,9 +228,9 @@ enum Attempt {
     Busy,
     /// The daemon gave no answer in time; it may be busy
     NoAnswer,
-    /// The configuration file does not load now, so a restarted daemon would
-    /// run in safe mode
-    HeldByFile(String),
+    /// The configuration file does not load now, or its model is not on
+    /// disk, so a restarted daemon would run in safe mode or stop
+    Held(Hold),
     /// The daemon stopped, so it reads the file when it starts
     NotRunning,
     Failed(String),
@@ -333,9 +333,9 @@ pub struct Gui {
     attempt: Arc<Mutex<Option<Attempt>>>,
     attempting: bool,
     close: CloseFlow,
-    /// Why the last restart try found the configuration file broken
-    held_by_file: Option<String>,
-    /// Restart tries in a row that the file or a silent daemon held back
+    /// Why the last restart try held the restart back
+    held: Option<Hold>,
+    /// Restart tries in a row that a hold or a silent daemon kept back
     held_tries: u32,
     /// The next save comes from the window itself, such as a model that
     /// finished its download, not from the user
@@ -469,7 +469,7 @@ impl Gui {
             attempt: Arc::new(Mutex::new(None)),
             attempting: false,
             close: CloseFlow::default(),
-            held_by_file: None,
+            held: None,
             held_tries: 0,
             window_change: false,
             confirm_replace: false,
@@ -684,7 +684,7 @@ impl Gui {
         match self.files.replace_config(&config) {
             Ok(backup) => {
                 self.confirm_replace = false;
-                self.held_by_file = None;
+                self.held = None;
                 // A daemon that started on the broken file runs in safe mode.
                 self.debounce.change(Instant::now());
                 self.config = config.clone();
@@ -810,7 +810,7 @@ impl Gui {
             match attempt {
                 Attempt::Issued => {
                     self.held_tries = 0;
-                    self.held_by_file = None;
+                    self.held = None;
                     self.restart = Some(Restart {
                         since: now,
                         went_down: false,
@@ -822,17 +822,15 @@ impl Gui {
                     self.request_refresh(ctx);
                 },
                 Attempt::NoAnswer => self.hold_restart(now),
-                Attempt::HeldByFile(reason) => {
-                    self.held_by_file = Some(reason);
+                Attempt::Held(hold) => {
+                    self.held = Some(hold);
                     self.hold_restart(now);
                 },
                 Attempt::NotRunning => self.held_tries = 0,
                 Attempt::Failed(e) => self.say(format!("Couldn't restart Hush: {}", e)),
             }
         }
-        if self.close.closing
-            && autosave::hurry_on_close(self.held_by_file.is_some(), self.held_tries)
-        {
+        if self.close.closing && autosave::hurry_on_close(self.held.is_some(), self.held_tries) {
             self.debounce.hurry(now);
         }
         let daemon = Daemon::of(
@@ -870,7 +868,7 @@ impl Gui {
     fn restart_owed(&self) -> bool {
         autosave::restart_owed(
             self.debounce.pending(),
-            self.files.config_error.is_some() || self.held_by_file.is_some(),
+            self.files.config_error.is_some() || self.held.is_some(),
             self.attempting,
         )
     }
@@ -879,7 +877,12 @@ impl Gui {
     /// back.
     pub fn restart_waits_for_file(&self) -> bool {
         self.debounce.pending()
-            && (self.files.config_error.is_some() || self.held_by_file.is_some())
+            && (self.files.config_error.is_some() || matches!(self.held, Some(Hold::File(_))))
+    }
+
+    /// A change waits for a restart until its model is on disk.
+    pub fn restart_waits_for_model(&self) -> bool {
+        self.debounce.pending() && self.held == Some(Hold::Model)
     }
 
     /// Ask the daemon once more on a thread, so a take that began after the
@@ -890,14 +893,11 @@ impl Gui {
         let slot = Arc::clone(&self.attempt);
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let loads = Config::load().map(|_| ());
-            let attempt = match client::probe_blocking(STATUS_TIMEOUT) {
-                Probe::NotRunning => Attempt::NotRunning,
-                Probe::State(DaemonState::Idle) if loads.is_err() => {
-                    let reason = loads.err().map(|e| format!("{:#}", e)).unwrap_or_default();
-                    Attempt::HeldByFile(reason)
-                },
-                Probe::State(DaemonState::Idle) => {
+            let hold = autosave::restart_hold(&Config::load(), &crate::config::paths::models_dir());
+            let attempt = match (client::probe_blocking(STATUS_TIMEOUT), hold) {
+                (Probe::NotRunning, _) => Attempt::NotRunning,
+                (Probe::State(DaemonState::Idle), Some(hold)) => Attempt::Held(hold),
+                (Probe::State(DaemonState::Idle), None) => {
                     let binary = std::env::current_exe().unwrap_or_else(|_| "hush".into());
                     let mut command = std::process::Command::new(binary);
                     match keys::without_env_files(&mut command)
@@ -908,8 +908,8 @@ impl Gui {
                         Err(e) => Attempt::Failed(e.to_string()),
                     }
                 },
-                Probe::State(_) => Attempt::Busy,
-                Probe::NoAnswer => Attempt::NoAnswer,
+                (Probe::State(_), _) => Attempt::Busy,
+                (Probe::NoAnswer, _) => Attempt::NoAnswer,
             };
             *slot.lock() = Some(attempt);
             ctx.request_repaint();
@@ -978,7 +978,7 @@ impl Gui {
         if self.debounce.pending() {
             match self.machine.probe {
                 Probe::NoAnswer => self.held_tries = self.held_tries.saturating_add(1),
-                Probe::State(_) if self.held_by_file.is_none() => self.held_tries = 0,
+                Probe::State(_) if self.held.is_none() => self.held_tries = 0,
                 _ => {},
             }
         }
@@ -1018,7 +1018,9 @@ impl Gui {
                 Err(e) => warn!("Could not read the configuration again: {:#}", e),
             }
         }
-        self.held_by_file = None;
+        if matches!(self.held, Some(Hold::File(_))) {
+            self.held = None;
+        }
         let on_its_way = self.debounce.pending() || self.attempting || self.restart.is_some();
         if autosave::leave_safe_mode(
             self.machine.safe_mode.is_some(),
@@ -1526,6 +1528,21 @@ mod tests {
             None,
             "a choice that saves applies at once"
         );
+    }
+
+    #[test]
+    fn a_restart_that_waits_for_a_download_does_not_hold_the_close() {
+        let mut gui = window();
+        let ctx = egui::Context::default();
+        let now = Instant::now();
+        gui.debounce.change(now);
+        gui.attempting = true;
+        *gui.attempt.lock() = Some(Attempt::Held(Hold::Model));
+        gui.drive_restart(&ctx, now);
+        assert!(gui.restart_waits_for_model());
+        assert!(!gui.restart_waits_for_file());
+        assert!(gui.debounce.pending(), "the restart tries again");
+        assert!(!gui.restart_owed(), "so the first close goes");
     }
 
     #[test]
