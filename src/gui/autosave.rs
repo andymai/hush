@@ -212,6 +212,8 @@ fn merge(base: &Value, ours: &Value, theirs: &mut Value) {
 pub struct Files {
     config_path: PathBuf,
     vocabulary_path: PathBuf,
+    /// Where the models are, which the window only reads
+    models_dir: PathBuf,
     config_stamp: Stamp,
     vocabulary_stamp: Stamp,
     /// The configuration file did not load. Nothing writes it until the user
@@ -224,15 +226,20 @@ impl Files {
     /// The default files, stamped before the window reads them, so a write
     /// between the stamp and the read shows as a change on disk.
     pub fn before_reading() -> Self {
-        Self::at(paths::config_path(), DomainVocabulary::default_path())
+        Self::at(
+            paths::config_path(),
+            DomainVocabulary::default_path(),
+            paths::models_dir(),
+        )
     }
 
-    pub(super) fn at(config_path: PathBuf, vocabulary_path: PathBuf) -> Self {
+    pub(super) fn at(config_path: PathBuf, vocabulary_path: PathBuf, models_dir: PathBuf) -> Self {
         Self {
             config_stamp: stamp(&config_path),
             vocabulary_stamp: stamp(&vocabulary_path),
             config_path,
             vocabulary_path,
+            models_dir,
             config_error: None,
             vocabulary_error: None,
         }
@@ -285,6 +292,10 @@ impl Files {
 
     pub fn vocabulary_path(&self) -> &Path {
         &self.vocabulary_path
+    }
+
+    pub fn models_dir(&self) -> &Path {
+        &self.models_dir
     }
 
     /// Write `ours` over the configuration file in one step. When something
@@ -635,6 +646,7 @@ mod tests {
         Files::at(
             dir.path().join("config.toml"),
             dir.path().join("vocabulary.json"),
+            dir.path().join("models"),
         )
     }
 

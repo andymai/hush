@@ -830,7 +830,7 @@ impl Gui {
                 Attempt::Failed(e) => self.say(format!("Couldn't restart Hush: {}", e)),
             }
         }
-        if self.close.closing && autosave::hurry_on_close(self.held.is_some(), self.held_tries) {
+        if self.close.closing && autosave::hurry_on_close(self.held_now(), self.held_tries) {
             self.debounce.hurry(now);
         }
         let daemon = Daemon::of(
@@ -868,9 +868,23 @@ impl Gui {
     fn restart_owed(&self) -> bool {
         autosave::restart_owed(
             self.debounce.pending(),
-            self.files.config_error.is_some() || self.held.is_some(),
+            self.files.config_error.is_some() || self.held_now(),
             self.attempting,
         )
+    }
+
+    /// Whether the last hold still keeps the restart back. A model hold can
+    /// be out of date before the next try: the download can end, or the
+    /// saved choice can need no download.
+    fn held_now(&self) -> bool {
+        match &self.held {
+            Some(Hold::Model) => !crate::transcription::engine::model_on_disk(
+                &self.saved.transcription,
+                self.files.models_dir(),
+            ),
+            Some(Hold::File(_)) => true,
+            None => false,
+        }
     }
 
     /// A change waits for a restart that the broken configuration file holds
@@ -892,8 +906,9 @@ impl Gui {
         self.attempting = true;
         let slot = Arc::clone(&self.attempt);
         let ctx = ctx.clone();
+        let models_dir = self.files.models_dir().to_path_buf();
         std::thread::spawn(move || {
-            let hold = autosave::restart_hold(&Config::load(), &crate::config::paths::models_dir());
+            let hold = autosave::restart_hold(&Config::load(), &models_dir);
             let attempt = match (client::probe_blocking(STATUS_TIMEOUT), hold) {
                 (Probe::NotRunning, _) => Attempt::NotRunning,
                 (Probe::State(DaemonState::Idle), Some(hold)) => Attempt::Held(hold),
@@ -1531,7 +1546,7 @@ mod tests {
     }
 
     #[test]
-    fn a_restart_that_waits_for_a_download_does_not_hold_the_close() {
+    fn a_restart_holds_the_close_only_while_its_model_is_missing() {
         let mut gui = window();
         let ctx = egui::Context::default();
         let now = Instant::now();
@@ -1543,6 +1558,22 @@ mod tests {
         assert!(!gui.restart_waits_for_file());
         assert!(gui.debounce.pending(), "the restart tries again");
         assert!(!gui.restart_owed(), "so the first close goes");
+
+        let dir = tempfile::tempdir().unwrap();
+        gui.files = Files::at(
+            dir.path().join("config.toml"),
+            dir.path().join("vocabulary.json"),
+            dir.path().to_path_buf(),
+        );
+        std::fs::write(dir.path().join("ggml-base.bin"), b"ggml").unwrap();
+        assert!(
+            gui.restart_owed(),
+            "the download ended before the next try, so a close waits for it"
+        );
+
+        std::fs::remove_file(dir.path().join("ggml-base.bin")).unwrap();
+        gui.saved.transcription.backend = TranscriptionBackend::Groq;
+        assert!(gui.restart_owed(), "a cloud service needs no download");
     }
 
     #[test]
@@ -1555,7 +1586,11 @@ mod tests {
     /// files are in a folder that nothing writes.
     pub(super) fn window() -> Gui {
         let folder = std::env::temp_dir().join("hush-gui-test-never-written");
-        let files = Files::at(folder.join("config.toml"), folder.join("vocabulary.json"));
+        let files = Files::at(
+            folder.join("config.toml"),
+            folder.join("vocabulary.json"),
+            folder.join("models"),
+        );
         let runtime = tokio::runtime::Builder::new_current_thread()
             .build()
             .unwrap();
