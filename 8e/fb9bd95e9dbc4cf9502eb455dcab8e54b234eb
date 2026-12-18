@@ -1,0 +1,23 @@
+src/gui/autosave.rs
+  s_0c75fc418f1810::t_de69d0685d9ba8 959-968
+  s_0c75fc418f1810::t_fd6d9b70391435 215-218,231,234-238,299-300,651
+  s_0c75fc418f1810::t_a08e87791c0ba1 958
+src/gui/mod.rs
+  s_0c75fc418f1810::t_fd6d9b70391435 883,909,1566,1592
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8efb9bd95e9dbc4cf9502eb455dcab8e54b234eb",
+  "prompts": {},
+  "sessions": {
+    "s_0c75fc418f1810": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2c1fb9fe-bfc5-40d2-ac35-e788bf8d2ee7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
