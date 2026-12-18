@@ -880,7 +880,7 @@ impl Gui {
         match &self.held {
             Some(Hold::Model) => !crate::transcription::engine::model_on_disk(
                 &self.saved.transcription,
-                self.files.models_dir(),
+                &self.files.models_dir(),
             ),
             Some(Hold::File(_)) => true,
             None => false,
@@ -906,7 +906,7 @@ impl Gui {
         self.attempting = true;
         let slot = Arc::clone(&self.attempt);
         let ctx = ctx.clone();
-        let models_dir = self.files.models_dir().to_path_buf();
+        let models_dir = self.files.models_dir();
         std::thread::spawn(move || {
             let hold = autosave::restart_hold(&Config::load(), &models_dir);
             let attempt = match (client::probe_blocking(STATUS_TIMEOUT), hold) {
@@ -1563,7 +1563,7 @@ mod tests {
         gui.files = Files::at(
             dir.path().join("config.toml"),
             dir.path().join("vocabulary.json"),
-            dir.path().to_path_buf(),
+            Some(dir.path().to_path_buf()),
         );
         std::fs::write(dir.path().join("ggml-base.bin"), b"ggml").unwrap();
         assert!(
@@ -1589,7 +1589,7 @@ mod tests {
         let files = Files::at(
             folder.join("config.toml"),
             folder.join("vocabulary.json"),
-            folder.join("models"),
+            Some(folder.join("models")),
         );
         let runtime = tokio::runtime::Builder::new_current_thread()
             .build()

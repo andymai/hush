@@ -212,8 +212,10 @@ fn merge(base: &Value, ours: &Value, theirs: &mut Value) {
 pub struct Files {
     config_path: PathBuf,
     vocabulary_path: PathBuf,
-    /// Where the models are, which the window only reads
-    models_dir: PathBuf,
+    /// A fixed models folder. Without one, each check asks
+    /// [`paths::models_dir`], because a start of the daemon can move the
+    /// models out of the legacy cache while the window runs.
+    models_dir: Option<PathBuf>,
     config_stamp: Stamp,
     vocabulary_stamp: Stamp,
     /// The configuration file did not load. Nothing writes it until the user
@@ -226,14 +228,14 @@ impl Files {
     /// The default files, stamped before the window reads them, so a write
     /// between the stamp and the read shows as a change on disk.
     pub fn before_reading() -> Self {
-        Self::at(
-            paths::config_path(),
-            DomainVocabulary::default_path(),
-            paths::models_dir(),
-        )
+        Self::at(paths::config_path(), DomainVocabulary::default_path(), None)
     }
 
-    pub(super) fn at(config_path: PathBuf, vocabulary_path: PathBuf, models_dir: PathBuf) -> Self {
+    pub(super) fn at(
+        config_path: PathBuf,
+        vocabulary_path: PathBuf,
+        models_dir: Option<PathBuf>,
+    ) -> Self {
         Self {
             config_stamp: stamp(&config_path),
             vocabulary_stamp: stamp(&vocabulary_path),
@@ -294,8 +296,8 @@ impl Files {
         &self.vocabulary_path
     }
 
-    pub fn models_dir(&self) -> &Path {
-        &self.models_dir
+    pub fn models_dir(&self) -> PathBuf {
+        self.models_dir.clone().unwrap_or_else(paths::models_dir)
     }
 
     /// Write `ours` over the configuration file in one step. When something
@@ -646,7 +648,7 @@ mod tests {
         Files::at(
             dir.path().join("config.toml"),
             dir.path().join("vocabulary.json"),
-            dir.path().join("models"),
+            Some(dir.path().join("models")),
         )
     }
 
@@ -951,6 +953,17 @@ mod tests {
             restart_hold(&broken, models.path()),
             Some(Hold::File("Invalid config file".into()))
         );
+    }
+
+    #[test]
+    fn without_a_fixed_folder_each_check_asks_where_the_models_are() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = Files::at(
+            dir.path().join("config.toml"),
+            dir.path().join("vocabulary.json"),
+            None,
+        );
+        assert_eq!(files.models_dir(), paths::models_dir());
     }
 
     #[test]
