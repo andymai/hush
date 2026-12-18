@@ -91,6 +91,14 @@
   </screenshots>
 
   <releases>
+    <release version="1.21.3" date="2026-12-18" type="stable">
+      <description>
+        <p>Bug Fixes</p>
+        <ul>
+          <li>Hold the daemon restart until the chosen model is on disk</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.21.2" date="2026-12-07" type="stable">
       <description>
         <p>Bug Fixes</p>
@@ -161,14 +169,6 @@
         <p>Features</p>
         <ul>
           <li>A landing page at andymai.github.io/hush</li>
-        </ul>
-      </description>
-    </release>
-    <release version="1.19.0" date="2026-11-27" type="stable">
-      <description>
-        <p>Features</p>
-        <ul>
-          <li>A Get a key button, and settings copy that talks to you</li>
         </ul>
       </description>
     </release>
