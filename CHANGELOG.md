@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.3](https://github.com/andymai/hush/compare/v1.21.2...v1.21.3) (2026-12-18)
+
+
+### Bug Fixes
+
+* **gui:** hold the daemon restart until the chosen model is on disk ([#441](https://github.com/andymai/hush/issues/441)) ([801748e](https://github.com/andymai/hush/commit/801748e62336ee9be0c3f08a05abcc3a72420bce))
+
 ## [1.21.2](https://github.com/andymai/hush/compare/v1.21.1...v1.21.2) (2026-12-07)
 
 
