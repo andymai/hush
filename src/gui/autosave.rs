@@ -7,6 +7,7 @@ use crate::config::{paths, transfer, Config};
 use crate::ipc::client::Probe;
 use crate::ipc::DaemonState;
 use crate::text_processing::DomainVocabulary;
+use crate::transcription::engine::model_on_disk;
 use anyhow::{Context, Result};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -211,6 +212,10 @@ fn merge(base: &Value, ours: &Value, theirs: &mut Value) {
 pub struct Files {
     config_path: PathBuf,
     vocabulary_path: PathBuf,
+    /// A fixed models folder. Without one, each check asks
+    /// [`paths::models_dir`], because a start of the daemon can move the
+    /// models out of the legacy cache while the window runs.
+    models_dir: Option<PathBuf>,
     config_stamp: Stamp,
     vocabulary_stamp: Stamp,
     /// The configuration file did not load. Nothing writes it until the user
@@ -223,15 +228,20 @@ impl Files {
     /// The default files, stamped before the window reads them, so a write
     /// between the stamp and the read shows as a change on disk.
     pub fn before_reading() -> Self {
-        Self::at(paths::config_path(), DomainVocabulary::default_path())
+        Self::at(paths::config_path(), DomainVocabulary::default_path(), None)
     }
 
-    pub(super) fn at(config_path: PathBuf, vocabulary_path: PathBuf) -> Self {
+    pub(super) fn at(
+        config_path: PathBuf,
+        vocabulary_path: PathBuf,
+        models_dir: Option<PathBuf>,
+    ) -> Self {
         Self {
             config_stamp: stamp(&config_path),
             vocabulary_stamp: stamp(&vocabulary_path),
             config_path,
             vocabulary_path,
+            models_dir,
             config_error: None,
             vocabulary_error: None,
         }
@@ -284,6 +294,10 @@ impl Files {
 
     pub fn vocabulary_path(&self) -> &Path {
         &self.vocabulary_path
+    }
+
+    pub fn models_dir(&self) -> PathBuf {
+        self.models_dir.clone().unwrap_or_else(paths::models_dir)
     }
 
     /// Write `ours` over the configuration file in one step. When something
@@ -445,17 +459,37 @@ pub struct Pending {
     pub provider: Option<LlmSetting>,
 }
 
-/// A close asks for an owed restart at once, unless a broken file or a
-/// silent daemon holds it: a held restart keeps its own pace, so a close
-/// does not start a try each frame.
-pub fn hurry_on_close(held_by_file: bool, held_tries: u32) -> bool {
-    !held_by_file && held_tries == 0
+/// Why a restart waits for the user. A restarted daemon would run in safe
+/// mode on a file that does not load, and would stop without its model.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Hold {
+    /// The configuration file does not load, for this reason
+    File(String),
+    /// The model that the file names is not on disk, such as one that still
+    /// downloads
+    Model,
+}
+
+/// What holds a restart back, from the configuration file as it `loaded`.
+pub fn restart_hold(loaded: &Result<Config>, models_dir: &Path) -> Option<Hold> {
+    match loaded {
+        Err(e) => Some(Hold::File(format!("{:#}", e))),
+        Ok(config) if !model_on_disk(&config.transcription, models_dir) => Some(Hold::Model),
+        Ok(_) => None,
+    }
+}
+
+/// A close asks for an owed restart at once, unless a hold or a silent
+/// daemon keeps it back: a held restart keeps its own pace, so a close does
+/// not start a try each frame.
+pub fn hurry_on_close(held: bool, held_tries: u32) -> bool {
+    !held && held_tries == 0
 }
 
 /// The window owes the daemon a restart that can happen: a change waits and
-/// no broken file holds it back, or a try is under way.
-pub fn restart_owed(pending: bool, file_broken: bool, attempting: bool) -> bool {
-    (pending && !file_broken) || attempting
+/// no hold keeps it back, or a try is under way.
+pub fn restart_owed(pending: bool, held: bool, attempting: bool) -> bool {
+    (pending && !held) || attempting
 }
 
 /// A daemon in safe mode needs a restart once the configuration file loads
@@ -614,6 +648,7 @@ mod tests {
         Files::at(
             dir.path().join("config.toml"),
             dir.path().join("vocabulary.json"),
+            Some(dir.path().join("models")),
         )
     }
 
@@ -888,6 +923,47 @@ mod tests {
             ..CloseState::default()
         };
         assert_eq!(close_step(close), CloseStep::Close);
+    }
+
+    #[test]
+    fn a_restart_waits_for_a_file_that_loads_and_a_model_on_disk() {
+        let models = tempfile::tempdir().unwrap();
+        let mut config = Config::defaults().unwrap();
+        config
+            .transcription
+            .select_model(crate::transcription::models::ModelSize::Small);
+        assert_eq!(
+            restart_hold(&Ok(config.clone()), models.path()),
+            Some(Hold::Model),
+            "a restarted daemon would stop without its model"
+        );
+        std::fs::write(models.path().join("ggml-small.bin"), b"ggml").unwrap();
+        assert_eq!(restart_hold(&Ok(config.clone()), models.path()), None);
+
+        config.transcription.model_size = "medium".into();
+        config.transcription.backend = TranscriptionBackend::Groq;
+        assert_eq!(
+            restart_hold(&Ok(config), models.path()),
+            None,
+            "a cloud service loads no model"
+        );
+
+        let broken = Err(anyhow::anyhow!("Invalid config file"));
+        assert_eq!(
+            restart_hold(&broken, models.path()),
+            Some(Hold::File("Invalid config file".into()))
+        );
+    }
+
+    #[test]
+    fn without_a_fixed_folder_each_check_asks_where_the_models_are() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = Files::at(
+            dir.path().join("config.toml"),
+            dir.path().join("vocabulary.json"),
+            None,
+        );
+        assert_eq!(files.models_dir(), paths::models_dir());
     }
 
     #[test]

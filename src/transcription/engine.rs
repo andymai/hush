@@ -303,6 +303,12 @@ pub(crate) fn local_model_path(config: &TranscriptionConfig, models_dir: &Path) 
         .unwrap_or(configured)
 }
 
+/// Whether [`SpeechToText::from_config`] finds a model file to load. A cloud
+/// backend loads none.
+pub(crate) fn model_on_disk(config: &TranscriptionConfig, models_dir: &Path) -> bool {
+    config.backend.is_cloud() || local_model_path(config, models_dir).is_file()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
