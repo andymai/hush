@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.4](https://github.com/andymai/hush/compare/v1.21.3...v1.21.4) (2026-12-18)
+
+
+### Bug Fixes
+
+* **build:** find the profile folder in the build-dir layout of Cargo 1.100 ([#443](https://github.com/andymai/hush/issues/443)) ([64291b5](https://github.com/andymai/hush/commit/64291b5ce67cf3cb2bd23a6174a1bbfa9f6445eb))
+
 ## [1.21.3](https://github.com/andymai/hush/compare/v1.21.2...v1.21.3) (2026-12-18)
 
 

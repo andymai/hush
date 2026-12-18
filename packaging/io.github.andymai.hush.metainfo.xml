@@ -91,6 +91,14 @@
   </screenshots>
 
   <releases>
+    <release version="1.21.4" date="2026-12-18" type="stable">
+      <description>
+        <p>Bug Fixes</p>
+        <ul>
+          <li>Find the profile folder in the build-dir layout of Cargo 1.100</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.21.3" date="2026-12-18" type="stable">
       <description>
         <p>Bug Fixes</p>
@@ -161,14 +169,6 @@
         <ul>
           <li>Hold Shift for second-level keys, and read the seat keymap in the sandbox</li>
           <li>Say that the desktop holds the keys in portal mode</li>
-        </ul>
-      </description>
-    </release>
-    <release version="1.20.0" date="2026-11-27" type="stable">
-      <description>
-        <p>Features</p>
-        <ul>
-          <li>A landing page at andymai.github.io/hush</li>
         </ul>
       </description>
     </release>
