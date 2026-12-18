@@ -68,8 +68,7 @@ fn bundle_runtime() {
     // A rebuild of transcribe.cpp in the same folder keeps the variable.
     println!("cargo:rerun-if-changed={}", runtime.display());
     let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default());
-    // OUT_DIR is target/<profile>/build/hush-<hash>/out.
-    let Some(profile) = out_dir.ancestors().nth(3) else {
+    let Some(profile) = profile_dir(&out_dir) else {
         fail(&format!(
             "OUT_DIR {} is not in a target folder",
             out_dir.display()
@@ -100,6 +99,17 @@ fn bundle_runtime() {
             );
         }
     }
+}
+
+/// target/<profile>, the parent of the nearest `build` folder above OUT_DIR.
+/// OUT_DIR is target/<profile>/build/hush-<hash>/out up to Cargo 1.99, and
+/// target/<profile>/build/hush/<hash>/out from Cargo 1.100.
+fn profile_dir(out_dir: &Path) -> Option<&Path> {
+    out_dir
+        .ancestors()
+        .skip(1)
+        .find(|dir| dir.file_name() == Some(std::ffi::OsStr::new("build")))?
+        .parent()
 }
 
 /// Write the transcribe.cpp folder that the bundle came from to `marker`.
