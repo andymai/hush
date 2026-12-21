@@ -475,7 +475,7 @@ fn style(palette: &Palette, dark: bool) -> egui::Style {
     visuals.window_stroke = Stroke::new(1.0_f32, palette.line);
     visuals.extreme_bg_color = palette.surface;
     visuals.faint_bg_color = palette.hover;
-    visuals.code_bg_color = palette.sunken;
+    visuals.code.bg_color = palette.sunken;
     visuals.hyperlink_color = palette.accent;
     // A text field paints its placeholder in this colour, not in the colour
     // of the placeholder's own text.
@@ -489,7 +489,6 @@ fn style(palette: &Palette, dark: bool) -> egui::Style {
     visuals.menu_corner_radius = CornerRadius::from(RADIUS_MD);
     visuals.window_highlight_topmost = false;
     visuals.indent_has_left_vline = false;
-    visuals.striped = false;
     let shadow = if dark {
         Color32::from_black_alpha(128)
     } else {

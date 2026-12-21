@@ -152,7 +152,7 @@ clap = { version = "4.5", features = ["derive", "color", "help", "usage"] }
 
 # The settings window's widgets (eframe draws them), with egui's emoji fonts
 # behind Geist
-egui = { version = "0.37", features = ["monochrome_emoji_fonts"] }
+egui = { version = "0.38", features = ["monochrome_emoji_fonts"] }
 
 # The recording overlay: a separate process that draws on the CPU and shows
 # the image on a Wayland layer-shell surface or an X11 window
@@ -204,7 +204,7 @@ arboard = { version = "3.6", default-features = false, features = [
   "wayland-data-control",
 ] }
 ksni = { version = "0.3", default-features = false, features = ["tokio"] }
-eframe = { version = "0.37", default-features = false, features = [
+eframe = { version = "0.38", default-features = false, features = [
   "accesskit",
   "clipboard",
   "default_fonts",
@@ -214,7 +214,7 @@ eframe = { version = "0.37", default-features = false, features = [
   "x11",
 ] }
 # The desktop's interface font for the settings window, through fontconfig
-fontique = { version = "0.11", default-features = false, features = [
+fontique = { version = "0.13", default-features = false, features = [
   "fontconfig-dlopen",
   "system",
 ] }

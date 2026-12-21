@@ -43,7 +43,7 @@ pub fn mark(ui: &Ui, rect: Rect) {
             rect.bottom() - crate::mark::PLATE_EDGE * scale,
         ),
     );
-    let fonts = ui.fonts(|fonts| fonts.font_image_size());
+    let fonts = ui.fonts(|fonts| fonts.font_image_resolution());
     let mut tessellator = Tessellator::new(
         ui.ctx().pixels_per_point(),
         ui.ctx().tessellation_options(|options| *options),
