@@ -8,6 +8,9 @@ updates:
       default-days: 7
       semver-major-days: 14
     groups:
+      # eframe's API takes egui's types, so a bump of only one does not compile.
+      egui:
+        patterns: ["eframe", "egui*"]
       minor-and-patch:
         update-types: [minor, patch]
     open-pull-requests-limit: 5

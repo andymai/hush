@@ -77,7 +77,7 @@ fn parse_size(text: &str) -> Option<[f32; 2]> {
 }
 
 fn save(path: &std::path::Path, image: &egui::ColorImage) -> Result<()> {
-    let [width, height] = image.size;
+    let [width, height] = image.resolution();
     image::save_buffer(
         path,
         image.as_raw(),
