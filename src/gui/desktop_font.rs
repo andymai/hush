@@ -66,12 +66,11 @@ fn face(family: &FamilyInfo, weight: FontWeight, cache: &mut SourceCache) -> Opt
     let mut data = FontData::from_owned(blob.data().to_vec());
     data.index = info.index();
     let synthesis = info.synthesis(FontWidth::NORMAL, FontStyle::Normal, weight);
-    let settings = synthesis.variation_settings();
-    if !settings.is_empty() {
+    if synthesis.has_variations() {
         let coords = VariationCoords::new(
-            settings
-                .iter()
-                .map(|(tag, value)| (u32::from_be_bytes(tag.to_be_bytes()), *value)),
+            synthesis
+                .variation_settings()
+                .map(|(tag, value)| (u32::from_be_bytes(tag.to_bytes()), value)),
         );
         data = data.tweak(FontTweak {
             coords,

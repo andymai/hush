@@ -7,7 +7,7 @@ authors = ["Andy Aragon"]
 license = "MIT"
 repository = "https://github.com/andymai/hush"
 readme = "README.md"
-rust-version = "1.95"
+rust-version = "1.96"
 keywords = ["voice", "speech-to-text", "whisper", "linux"]
 categories = ["multimedia::audio", "accessibility"]
 default-run = "hush"
@@ -214,7 +214,7 @@ eframe = { version = "0.38", default-features = false, features = [
   "x11",
 ] }
 # The desktop's interface font for the settings window, through fontconfig
-fontique = { version = "0.13", default-features = false, features = [
+fontique = { version = "0.14", default-features = false, features = [
   "fontconfig-dlopen",
   "system",
 ] }
