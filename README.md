@@ -12,7 +12,7 @@ Hold a key, talk, and your words appear wherever you're typing.
 [![Latest release](https://img.shields.io/github/v/release/andymai/hush?label=release)](https://github.com/andymai/hush/releases/latest)
 [![Commit activity](https://img.shields.io/github/commit-activity/m/andymai/hush?label=commits%2Fmonth)](https://github.com/andymai/hush/commits/main)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/andymai/hush/blob/main/LICENSE)
-[![Rust 1.95+](https://img.shields.io/badge/rust-1.95%2B-orange.svg)](https://www.rust-lang.org/)
+[![Rust 1.96+](https://img.shields.io/badge/rust-1.96%2B-orange.svg)](https://www.rust-lang.org/)
 
 **[Features](#features)** · **[Install](#install)** · **[Setup](#setup)** · **[Docs](#docs)** · **[Contributing](https://github.com/andymai/hush/blob/main/CONTRIBUTING.md)**
 

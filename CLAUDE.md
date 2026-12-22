@@ -133,7 +133,7 @@ These constraints hold:
 
 ## Testing
 
-Unit tests live in modules, in `#[cfg(test)] mod tests`. Use mock implementations from `core/mocks.rs` for trait testing. `.github/workflows/ci.yml` runs these jobs in parallel: fmt, clippy (also with the `vulkan` feature), nextest, MSRV (1.95), rustdoc, cargo-deny, cargo-audit, cargo-machete, and taplo. A required `CI Pass` check gates them. `osv-scan.yml` scans both lockfiles. Doctests run as a separate step, so examples in `///` comments must compile.
+Unit tests live in modules, in `#[cfg(test)] mod tests`. Use mock implementations from `core/mocks.rs` for trait testing. `.github/workflows/ci.yml` runs these jobs in parallel: fmt, clippy (also with the `vulkan` feature), nextest, MSRV (1.96), rustdoc, cargo-deny, cargo-audit, cargo-machete, and taplo. A required `CI Pass` check gates them. `osv-scan.yml` scans both lockfiles. Doctests run as a separate step, so examples in `///` comments must compile.
 
 `e2e.yml` runs `scripts/e2e/run.sh` nightly, and it is not a required check. CI does not build CUDA, so test those builds locally.
 
