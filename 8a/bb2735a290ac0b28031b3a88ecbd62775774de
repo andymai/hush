@@ -1,0 +1,27 @@
+.github/workflows/ci.yml
+  s_43b19256ab0fd7::t_e6e0896fe1f737 83,95,97
+CLAUDE.md
+  s_43b19256ab0fd7::t_2d9d85e64d039d 136
+Cargo.toml
+  s_43b19256ab0fd7::t_ba529be92e0a66 10
+README.md
+  s_43b19256ab0fd7::t_4af0e2b9fb46e2 15
+src/gui/desktop_font.rs
+  s_43b19256ab0fd7::t_de8ccd90644225 69,71-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8abb2735a290ac0b28031b3a88ecbd62775774de",
+  "prompts": {},
+  "sessions": {
+    "s_43b19256ab0fd7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ab253e74-6d82-452f-ab47-6cdb23e00980",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
