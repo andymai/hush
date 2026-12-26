@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.0](https://github.com/andymai/hush/compare/v1.21.4...v1.22.0) (2026-12-26)
+
+
+### Features
+
+* offer a post-quantum key exchange on HTTPS requests ([#450](https://github.com/andymai/hush/issues/450)) ([bd0c859](https://github.com/andymai/hush/commit/bd0c8591bae16f832d881ff7bb46794de13e1c48))
+
 ## [1.21.4](https://github.com/andymai/hush/compare/v1.21.3...v1.21.4) (2026-12-18)
 
 
