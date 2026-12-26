@@ -328,8 +328,25 @@ pub fn env_file() -> PathBuf {
 pub fn load_env_files() {
     load_with(|| {
         let _ = dotenvy::from_path(env_file());
-        let _ = dotenvy::dotenv();
+        load_local(|| {
+            let _ = dotenvy::dotenv();
+        });
     });
+}
+
+/// The variables that choose which CA certificates HTTPS requests trust.
+const CA_VARIABLES: [&str; 2] = ["SSL_CERT_FILE", "SSL_CERT_DIR"];
+
+// `./.env` can come with a folder that someone else made, so it must not choose
+// the CA certificates.
+fn load_local(load: impl FnOnce()) {
+    let unset = CA_VARIABLES.map(|name| (name, std::env::var_os(name).is_none()));
+    load();
+    for (name, unset) in unset {
+        if unset {
+            std::env::remove_var(name);
+        }
+    }
 }
 
 /// The variables that [`load_env_files`] added, so that a child process
@@ -871,6 +888,30 @@ mod tests {
         assert_eq!(
             api_key_with(Some(&cache_over(empty, Arc::default())), &none, var),
             None
+        );
+    }
+
+    #[test]
+    fn a_dot_env_in_the_current_folder_cannot_choose_the_ca_certificates() {
+        let dir = tempfile::tempdir().unwrap();
+        let local = dir.path().join(".env");
+        std::fs::write(
+            &local,
+            "SSL_CERT_FILE=/tmp/other-ca.pem\nHUSH_TEST_KEYS_CERTS=test-key\nSSL_CERT_DIR=/tmp\n",
+        )
+        .unwrap();
+        // Cargo sets both for its child processes, and a set variable wins.
+        for name in CA_VARIABLES {
+            std::env::remove_var(name);
+        }
+        load_local(|| {
+            let _ = dotenvy::from_path(&local);
+        });
+        assert_eq!(CA_VARIABLES.map(std::env::var_os), [None, None]);
+        assert_eq!(
+            std::env::var("HUSH_TEST_KEYS_CERTS").as_deref(),
+            Ok("test-key"),
+            "a key in the same file loads"
         );
     }
 
