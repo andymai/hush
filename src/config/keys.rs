@@ -323,28 +323,24 @@ pub fn env_file() -> PathBuf {
     paths::config_dir().join(".env")
 }
 
-/// Load `~/.config/hush/.env` (installed daemons) and `./.env` (source
-/// checkouts) into the environment. A variable that is already set wins.
-pub fn load_env_files() {
+/// Load `~/.config/hush/.env` (installed daemons), and the API keys in `./.env`
+/// (source checkouts), into the environment. A variable that is already set wins.
+pub fn load_env_files(config: &Config) {
+    let names = variables(config);
     load_with(|| {
         let _ = dotenvy::from_path(env_file());
-        load_local(|| {
-            let _ = dotenvy::dotenv();
-        });
+        if let Ok(lines) = dotenvy::dotenv_iter() {
+            set_keys(lines.map_while(Result::ok), &names);
+        }
     });
 }
 
-/// The variables that choose which CA certificates HTTPS requests trust.
-const CA_VARIABLES: [&str; 2] = ["SSL_CERT_FILE", "SSL_CERT_DIR"];
-
-// `./.env` can come with a folder that someone else made, so it must not choose
-// the CA certificates.
-fn load_local(load: impl FnOnce()) {
-    let unset = CA_VARIABLES.map(|name| (name, std::env::var_os(name).is_none()));
-    load();
-    for (name, unset) in unset {
-        if unset {
-            std::env::remove_var(name);
+// `./.env` can come with a folder that someone else made, so it must not set a
+// proxy, the CA certificates, or a path.
+fn set_keys(lines: impl Iterator<Item = (String, String)>, names: &[String]) {
+    for (name, value) in lines {
+        if names.contains(&name) && std::env::var_os(&name).is_none() {
+            std::env::set_var(name, value);
         }
     }
 }
@@ -892,26 +888,25 @@ mod tests {
     }
 
     #[test]
-    fn a_dot_env_in_the_current_folder_cannot_choose_the_ca_certificates() {
-        let dir = tempfile::tempdir().unwrap();
-        let local = dir.path().join(".env");
-        std::fs::write(
-            &local,
-            "SSL_CERT_FILE=/tmp/other-ca.pem\nHUSH_TEST_KEYS_CERTS=test-key\nSSL_CERT_DIR=/tmp\n",
-        )
-        .unwrap();
-        // Cargo sets both for its child processes, and a set variable wins.
-        for name in CA_VARIABLES {
-            std::env::remove_var(name);
-        }
-        load_local(|| {
-            let _ = dotenvy::from_path(&local);
-        });
-        assert_eq!(CA_VARIABLES.map(std::env::var_os), [None, None]);
+    fn a_dot_env_in_the_current_folder_gives_only_api_keys() {
+        std::env::set_var("HUSH_TEST_KEYS_LOCAL_SET", "from-session");
+        let names = ["HUSH_TEST_KEYS_LOCAL", "HUSH_TEST_KEYS_LOCAL_SET"].map(String::from);
+        let lines = [
+            ("HUSH_TEST_KEYS_LOCAL_OTHER", "/tmp/other-ca.pem"),
+            ("HUSH_TEST_KEYS_LOCAL", "test-key"),
+            ("HUSH_TEST_KEYS_LOCAL_SET", "from-file"),
+        ]
+        .map(|(name, value)| (name.to_string(), value.to_string()));
+        set_keys(lines.into_iter(), &names);
+        assert_eq!(std::env::var_os("HUSH_TEST_KEYS_LOCAL_OTHER"), None);
         assert_eq!(
-            std::env::var("HUSH_TEST_KEYS_CERTS").as_deref(),
-            Ok("test-key"),
-            "a key in the same file loads"
+            std::env::var("HUSH_TEST_KEYS_LOCAL").as_deref(),
+            Ok("test-key")
+        );
+        assert_eq!(
+            std::env::var("HUSH_TEST_KEYS_LOCAL_SET").as_deref(),
+            Ok("from-session"),
+            "a variable that is set wins"
         );
     }
 

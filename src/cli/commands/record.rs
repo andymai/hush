@@ -103,7 +103,7 @@ pub async fn handle_record(
     ));
 
     status.say("🗣️ Transcribing...");
-    keys::load_env_files();
+    keys::load_env_files(&config);
     let transcriber = SpeechToText::from_config(
         &config.transcription,
         &paths::models_dir(),
