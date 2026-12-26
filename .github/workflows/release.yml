@@ -208,18 +208,20 @@ jobs:
           cargo deb --no-build --output target/dist/
           # dpkg-shlibdeps on the unpacked .deb follows $ORIGIN, skips the
           # libraries of the package itself, and lists the system libraries.
+          # HTTPS requests need the CA certificates, which are not a library.
           deb="target/dist/hush_${VERSION}-1_amd64.deb"
           tree="$PWD/target/deb-tree"
           dpkg-deb -R "$deb" "$tree"
           mkdir -p target/shlibdeps/debian
           printf 'Source: hush\n\nPackage: hush\nArchitecture: any\n' > target/shlibdeps/debian/control
-          depends=$(cd target/shlibdeps && dpkg-shlibdeps -O -xlibgcc "$tree/usr/bin/hush" "$tree"/usr/lib/hush/*.so* \
+          libraries=$(cd target/shlibdeps && dpkg-shlibdeps -O -xlibgcc "$tree/usr/bin/hush" "$tree"/usr/lib/hush/*.so* \
             | sed -n 's/^shlibs:Depends=//p')
+          depends="ca-certificates, $libraries"
           awk -v depends="Depends: $depends" '/^Description:/ { print depends } !/^Depends:/' \
             "$tree/DEBIAN/control" > target/control
           mv target/control "$tree/DEBIAN/control"
           dpkg-deb --build --root-owner-group -Zxz "$tree" "$deb"
-          if [ -z "$depends" ] || [ "$(dpkg-deb -f "$deb" Depends)" != "$depends" ]; then
+          if [ -z "$libraries" ] || [ "$(dpkg-deb -f "$deb" Depends)" != "$depends" ]; then
             echo "::error::the .deb has no Depends from dpkg-shlibdeps"
             exit 1
           fi

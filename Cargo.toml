@@ -32,8 +32,7 @@ priority = "optional"
 # follow $ORIGIN to the private libraries in /usr/lib/hush.
 depends = ""
 # Hush loads libxkbcommon with dlopen to type on every layout, and pastes without it.
-# HTTPS requests trust the system's CA certificates.
-recommends = "ca-certificates, libxkbcommon0, xkb-data"
+recommends = "libxkbcommon0, xkb-data"
 # libtranscribe and the ggml backend modules are private to Hush, in the folder
 # that the binary's RUNPATH ($ORIGIN/../lib/hush) names.
 assets = [
