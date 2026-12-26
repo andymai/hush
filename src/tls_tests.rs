@@ -59,7 +59,8 @@ fn offered_groups(client_hello: &[u8]) -> Vec<u16> {
 async fn https_prefers_a_post_quantum_key_exchange() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("https://{}/", listener.local_addr().unwrap());
-    let request = tokio::spawn(reqwest::get(url));
+    let client = reqwest::Client::builder().no_proxy().build().unwrap();
+    let request = tokio::spawn(client.get(url).send());
 
     let (mut stream, _) = listener.accept().await.unwrap();
     let mut record_header = [0; 5];
