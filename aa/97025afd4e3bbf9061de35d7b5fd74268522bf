@@ -1,0 +1,35 @@
+.github/workflows/release.yml
+  s_16e4c3aefa66e5::t_04996a0679f37d 58-60,63,100
+tests/tls_key_exchange.rs
+  s_16e4c3aefa66e5::t_f3acebf4769142 48-51
+  s_16e4c3aefa66e5::t_48c8423f36ce0d 1-47,52-72,74
+  s_16e4c3aefa66e5::t_baba388b477413 73
+Cargo.toml
+  s_16e4c3aefa66e5::t_04996a0679f37d 15-18
+  s_16e4c3aefa66e5::t_a1f743d2e4f4c8 201-205
+  s_16e4c3aefa66e5::t_a291aad300eb29 35-36
+  s_16e4c3aefa66e5::t_c572b2f7d77678 195-196
+  s_16e4c3aefa66e5::t_671fefebecdeb7 93
+packaging/flatpak/cargo-sources.json
+  s_16e4c3aefa66e5::t_04996a0679f37d 652-677,691-703,1302-1314,1757-1769,4409-4421,5322-5324,5328-5329,5475-5487,5501-5526,5556-5558,5562-5563,5569-5571,5575-5576,5605-5630,7207-7209,7213-7214,7402-7404,7408-7409
+packaging/hush.spec.template
+  s_16e4c3aefa66e5::t_a291aad300eb29 23
+Cargo.lock
+  s_16e4c3aefa66e5::t_208e2399464fb8 557-578,585-590,1009-1018,1032,1045,1333-1338,2264,2339,3593-3598,4004,4254,4256,4258,4276,4412,4420-4431,4442-4468,4475,4496-4501,4514-4536,5738,5740,5918-5919,5921,6316
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "aa97025afd4e3bbf9061de35d7b5fd74268522bf",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
