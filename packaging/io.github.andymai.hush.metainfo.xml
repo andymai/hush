@@ -91,6 +91,14 @@
   </screenshots>
 
   <releases>
+    <release version="1.22.0" date="2026-12-26" type="stable">
+      <description>
+        <p>Features</p>
+        <ul>
+          <li>Offer a post-quantum key exchange on HTTPS requests</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.21.4" date="2026-12-18" type="stable">
       <description>
         <p>Bug Fixes</p>
@@ -160,15 +168,6 @@
         <p>Bug Fixes</p>
         <ul>
           <li>Propose Ctrl+Super+Space for dictation</li>
-        </ul>
-      </description>
-    </release>
-    <release version="1.20.1" date="2026-11-27" type="stable">
-      <description>
-        <p>Bug Fixes</p>
-        <ul>
-          <li>Hold Shift for second-level keys, and read the seat keymap in the sandbox</li>
-          <li>Say that the desktop holds the keys in portal mode</li>
         </ul>
       </description>
     </release>
