@@ -55,8 +55,12 @@ jobs:
     # for each x86 level and picks the best at run time, so no flag sets a CPU
     # floor. HUSH_PACKAGE gives the binary only the package RUNPATH,
     # $ORIGIN/../lib/hush, and makes build.rs refuse a system BLAS.
+    # AWS-LC, the TLS library, picks its AVX-512 assembly after a runtime CPU
+    # check, but the AVX-512 step below cannot tell that from a build for the
+    # runner CPU. AWS_LC_SYS_CFLAGS leaves that assembly out.
     env:
       TRANSCRIBE_CMAKE_ARGS: -DTRANSCRIBE_USE_SYSTEM_BLAS=OFF
+      AWS_LC_SYS_CFLAGS: -DMY_ASSEMBLER_IS_TOO_OLD_FOR_512AVX=1
       HUSH_PACKAGE: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -93,7 +97,7 @@ jobs:
       # flags never reuses a build made with other flags.
       - uses: Swatinem/rust-cache@df37377b3192c40600c03a34012e0a8131f55926 # v2
         with:
-          env-vars: TRANSCRIBE HUSH
+          env-vars: TRANSCRIBE HUSH AWS_LC
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.62.30
         with:
           tool: cargo-deb@3.8.0
