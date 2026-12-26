@@ -55,8 +55,12 @@ jobs:
     # for each x86 level and picks the best at run time, so no flag sets a CPU
     # floor. HUSH_PACKAGE gives the binary only the package RUNPATH,
     # $ORIGIN/../lib/hush, and makes build.rs refuse a system BLAS.
+    # AWS-LC, the TLS library, picks its AVX-512 assembly after a runtime CPU
+    # check, but the AVX-512 step below cannot tell that from a build for the
+    # runner CPU. AWS_LC_SYS_CFLAGS leaves that assembly out.
     env:
       TRANSCRIBE_CMAKE_ARGS: -DTRANSCRIBE_USE_SYSTEM_BLAS=OFF
+      AWS_LC_SYS_CFLAGS: -DMY_ASSEMBLER_IS_TOO_OLD_FOR_512AVX=1
       HUSH_PACKAGE: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -93,7 +97,7 @@ jobs:
       # flags never reuses a build made with other flags.
       - uses: Swatinem/rust-cache@df37377b3192c40600c03a34012e0a8131f55926 # v2
         with:
-          env-vars: TRANSCRIBE HUSH
+          env-vars: TRANSCRIBE HUSH AWS_LC
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.62.30
         with:
           tool: cargo-deb@3.8.0
@@ -204,18 +208,20 @@ jobs:
           cargo deb --no-build --output target/dist/
           # dpkg-shlibdeps on the unpacked .deb follows $ORIGIN, skips the
           # libraries of the package itself, and lists the system libraries.
+          # HTTPS requests need the CA certificates, which are not a library.
           deb="target/dist/hush_${VERSION}-1_amd64.deb"
           tree="$PWD/target/deb-tree"
           dpkg-deb -R "$deb" "$tree"
           mkdir -p target/shlibdeps/debian
           printf 'Source: hush\n\nPackage: hush\nArchitecture: any\n' > target/shlibdeps/debian/control
-          depends=$(cd target/shlibdeps && dpkg-shlibdeps -O -xlibgcc "$tree/usr/bin/hush" "$tree"/usr/lib/hush/*.so* \
+          libraries=$(cd target/shlibdeps && dpkg-shlibdeps -O -xlibgcc "$tree/usr/bin/hush" "$tree"/usr/lib/hush/*.so* \
             | sed -n 's/^shlibs:Depends=//p')
+          depends="ca-certificates, $libraries"
           awk -v depends="Depends: $depends" '/^Description:/ { print depends } !/^Depends:/' \
             "$tree/DEBIAN/control" > target/control
           mv target/control "$tree/DEBIAN/control"
           dpkg-deb --build --root-owner-group -Zxz "$tree" "$deb"
-          if [ -z "$depends" ] || [ "$(dpkg-deb -f "$deb" Depends)" != "$depends" ]; then
+          if [ -z "$libraries" ] || [ "$(dpkg-deb -f "$deb" Depends)" != "$depends" ]; then
             echo "::error::the .deb has no Depends from dpkg-shlibdeps"
             exit 1
           fi

@@ -80,7 +80,7 @@ async fn ask_daemon(path: &Path) -> Result<Option<String>> {
 
 async fn load_local() -> Result<SpeechToText> {
     let config = Config::load()?;
-    keys::load_env_files();
+    keys::load_env_files(&config);
     SpeechToText::from_config(
         &config.transcription,
         &paths::models_dir(),

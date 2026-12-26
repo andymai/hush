@@ -629,7 +629,7 @@ pub async fn test_full_pipeline(count: u32, transcribe_only: bool) -> Result<()>
 
         // Initialize components
         let mut audio_capture = crate::AudioCapture::new(config.audio.device.as_deref())?;
-        crate::config::keys::load_env_files();
+        crate::config::keys::load_env_files(&config);
         let transcriber = crate::transcription::SpeechToText::from_config(
             &config.transcription,
             &crate::config::paths::models_dir(),

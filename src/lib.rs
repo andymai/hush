@@ -60,6 +60,8 @@ pub mod portal;
 
 #[cfg(test)]
 mod test_support;
+#[cfg(test)]
+mod tls_tests;
 
 // Re-export main types for convenience (legacy)
 pub use audio::{AudioCapture, AudioFeedback};
