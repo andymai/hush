@@ -1,0 +1,25 @@
+Cargo.toml
+  s_181030e99e4b1d::t_afa6e85f4855fd 152-153
+  s_181030e99e4b1d::t_5603fb39a5b42a 273-274
+  s_181030e99e4b1d::t_f904ce2ac86d53 276
+src/audio/media.rs
+  s_181030e99e4b1d::t_e406cc3d4c2963 18,125-126,131,135-142,153-155,159,200,211-219,226,233-235,256,259-264
+  s_181030e99e4b1d::t_afa6e85f4855fd 20,22,129-130,143,145-146,149-150,530-533,537-559,561,562-563,564,565-623,625,629,631-695,697-704
+  s_181030e99e4b1d::t_66edfe445793ec 144,705
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4c41a155db78763a95979d875a1ffb377fb1df3d",
+  "prompts": {},
+  "sessions": {
+    "s_181030e99e4b1d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74d1f443-e79a-4a72-bc8d-22de7aa2c26f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
