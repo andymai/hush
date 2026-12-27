@@ -11,7 +11,7 @@ use crate::ipc::{DaemonState, Once, SessionCommand, SharedState};
 use crate::text_processing::Trigger;
 use crate::transcription::Language;
 use icon::IconState;
-use ksni::menu::{CheckmarkItem, StandardItem, SubMenu};
+use ksni::menu::{CheckmarkItem, StandardItem, Submenu};
 use ksni::{Category, Handle, MenuItem, Status, ToolTip, Tray, TrayMethods};
 use std::sync::mpsc;
 use std::sync::Arc;
@@ -147,7 +147,7 @@ impl Tray for HushTray {
     }
 
     /// A left click starts or stops dictation, like `hush toggle`.
-    fn activate(&mut self, _x: i32, _y: i32) {
+    fn activate(&mut self, _x: i32, _y: i32, _xdg_token: Option<String>) {
         if self.in_take() {
             self.send(SessionCommand::StopRecording);
         } else {
@@ -169,14 +169,14 @@ impl Tray for HushTray {
                     "Start dictation".into()
                 },
                 enabled: !busy,
-                activate: Box::new(|tray: &mut Self| tray.activate(0, 0)),
+                activate: Box::new(|tray: &mut Self, token| tray.activate(0, 0, token)),
                 ..Default::default()
             }
             .into(),
             StandardItem {
                 label: "Discard recording".into(),
                 enabled: recording,
-                activate: Box::new(|tray: &mut Self| tray.send(SessionCommand::CancelRecording)),
+                activate: Box::new(|tray: &mut Self, _| tray.send(SessionCommand::CancelRecording)),
                 ..Default::default()
             }
             .into(),
@@ -185,28 +185,28 @@ impl Tray for HushTray {
             StandardItem {
                 label: "Type last transcript".into(),
                 enabled: !recording,
-                activate: Box::new(|tray: &mut Self| tray.send(SessionCommand::PasteLast)),
+                activate: Box::new(|tray: &mut Self, _| tray.send(SessionCommand::PasteLast)),
                 ..Default::default()
             }
             .into(),
             StandardItem {
                 label: "Learn selected word".into(),
                 enabled: !recording,
-                activate: Box::new(|tray: &mut Self| tray.send(SessionCommand::Learn)),
+                activate: Box::new(|tray: &mut Self, _| tray.send(SessionCommand::Learn)),
                 ..Default::default()
             }
             .into(),
             MenuItem::Separator,
             StandardItem {
                 label: "Settings".into(),
-                activate: Box::new(|_| open_settings()),
+                activate: Box::new(|_, _| open_settings()),
                 ..Default::default()
             }
             .into(),
             MenuItem::Separator,
             StandardItem {
                 label: "Quit Hush".into(),
-                activate: Box::new(|tray: &mut Self| tray.send(SessionCommand::Quit)),
+                activate: Box::new(|tray: &mut Self, _| tray.send(SessionCommand::Quit)),
                 ..Default::default()
             }
             .into(),
@@ -225,7 +225,7 @@ impl HushTray {
                 CheckmarkItem {
                     label: self.languages.label(language),
                     checked: language == active,
-                    activate: Box::new(move |tray: &mut Self| {
+                    activate: Box::new(move |tray: &mut Self, _| {
                         let choice = tray.languages.choose(language);
                         tray.send(SessionCommand::ChooseLanguage(choice));
                     }),
@@ -234,7 +234,7 @@ impl HushTray {
                 .into()
             })
             .collect();
-        SubMenu {
+        Submenu {
             label: format!("Language: {}", active.name()),
             submenu,
             ..Default::default()
@@ -358,7 +358,7 @@ mod tests {
         let submenu = menu
             .iter()
             .find_map(|item| match item {
-                MenuItem::SubMenu(submenu) => Some(submenu),
+                MenuItem::Submenu(submenu) => Some(submenu),
                 _ => None,
             })
             .expect("a Language submenu");
@@ -375,16 +375,16 @@ mod tests {
 
     fn pick(tray: &mut HushTray, label: &str) {
         let menu = tray.menu();
-        let Some(MenuItem::SubMenu(submenu)) = menu
+        let Some(MenuItem::Submenu(submenu)) = menu
             .into_iter()
-            .find(|item| matches!(item, MenuItem::SubMenu(_)))
+            .find(|item| matches!(item, MenuItem::Submenu(_)))
         else {
             panic!("a Language submenu")
         };
         for item in submenu.submenu {
             if let MenuItem::Checkmark(item) = item {
                 if item.label == label {
-                    (item.activate)(tray);
+                    (item.activate)(tray, None);
                     return;
                 }
             }
@@ -470,7 +470,7 @@ mod tests {
     #[test]
     fn clicking_toggles_recording() {
         let (mut idle, rx) = tray(DaemonState::Idle);
-        idle.activate(0, 0);
+        idle.activate(0, 0, None);
         assert_eq!(
             rx.try_recv(),
             Ok(SessionCommand::StartRecording(
@@ -480,11 +480,11 @@ mod tests {
         );
 
         let (mut recording, rx) = tray(DaemonState::recording(0));
-        recording.activate(0, 0);
+        recording.activate(0, 0, None);
         assert_eq!(rx.try_recv(), Ok(SessionCommand::StopRecording));
 
         let (mut starting, rx) = tray(DaemonState::Starting);
-        starting.activate(0, 0);
+        starting.activate(0, 0, None);
         assert_eq!(rx.try_recv(), Ok(SessionCommand::StopRecording));
     }
 
@@ -525,7 +525,7 @@ mod tests {
                 continue;
             };
             if item.label == "Discard recording" {
-                (item.activate)(&mut tray);
+                (item.activate)(&mut tray, None);
             }
         }
         assert_eq!(rx.try_recv(), Ok(SessionCommand::CancelRecording));
