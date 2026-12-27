@@ -474,23 +474,16 @@ fn kwin_session(config: &Kxkbrc, env: &XkbEnv) -> Session {
 
 /// KWin's layout list and the index of the active layout, over D-Bus.
 fn kwin_layouts() -> Option<(Vec<String>, u32)> {
-    // zbus blocks on a runtime of its own, which panics on a thread that
-    // already drives one, so the query gets a thread of its own.
-    std::thread::Builder::new()
-        .name("hush-kwin-layout".into())
-        .spawn(ask_kwin)
-        .ok()?
-        .join()
-        .ok()?
+    crate::portal::block_on(ask_kwin()).ok()?
 }
 
-fn ask_kwin() -> Option<(Vec<String>, u32)> {
-    let connection = zbus::blocking::connection::Builder::session()
-        .ok()?
+async fn ask_kwin() -> Option<(Vec<String>, u32)> {
+    let connection = zbus::connection::Builder::session()
         .method_timeout(DBUS_TIMEOUT)
         .build()
+        .await
         .ok()?;
-    let call = |method: &str| {
+    let call = |method: &'static str| {
         connection.call_method(
             Some("org.kde.keyboard"),
             "/Layouts",
@@ -499,9 +492,13 @@ fn ask_kwin() -> Option<(Vec<String>, u32)> {
             &(),
         )
     };
-    let list: Vec<(String, String, String)> =
-        call("getLayoutsList").ok()?.body().deserialize().ok()?;
-    let index: u32 = call("getLayout").ok()?.body().deserialize().ok()?;
+    let list: Vec<(String, String, String)> = call("getLayoutsList")
+        .await
+        .ok()?
+        .body()
+        .deserialize()
+        .ok()?;
+    let index: u32 = call("getLayout").await.ok()?.body().deserialize().ok()?;
     Some((list.into_iter().map(|(short, _, _)| short).collect(), index))
 }
 
