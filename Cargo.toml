@@ -146,9 +146,10 @@ global-hotkey = "0.11"
 notify-rust = { version = ">=4.17, <4.20", default-features = false, features = [
   "z",
 ] }
-zbus = { version = "5", default-features = false, features = [
+zbus = { version = "5.18", default-features = false, features = [
   "blocking-api",
-] } # KWin window queries
+  "tokio",
+] } # KWin window queries, media players, and the desktop's appearance
 
 # Configuration
 toml = "1.1"
@@ -267,6 +268,10 @@ oo7 = { version = "0.7", default-features = false, features = [
   "tokio",
   "native_crypto",
 ] }
+
+[dev-dependencies]
+# A peer that stands in for the session bus
+zbus = { version = "5.18", default-features = false, features = ["p2p"] }
 
 
 [profile.release]

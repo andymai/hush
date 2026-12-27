@@ -32,6 +32,14 @@ reason = "unmaintained zbus_names via zbus 5, merged into zbus 6; removed when h
 id = "RUSTSEC-2026-0372"
 reason = "unmaintained zvariant_derive via zbus 5, merged into zbus 6; removed when hush, ksni and notify-rust move to zbus 6"
 
+# zbus 5: hush, ksni 0.3.9, accesskit_unix 0.24 and atspi 0.29 ask for zbus ^5,
+# and no 5.x release has the fix. ashpd, notify-rust and oo7 use zbus 6.9, which
+# has it.
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0724"
+ignoreUntil = 2027-03-01
+reason = "zbus 5 via hush, ksni 0.3, accesskit_unix and atspi: used only on the user's session and accessibility buses, and hush opens a closed media connection again; removed when they move to zbus 6"
+
 # chrono: hush uses it directly for DateTime<Utc> timestamps, and no fixed
 # release exists. It leaves when hush moves off chrono.
 [[IgnoredVulns]]
