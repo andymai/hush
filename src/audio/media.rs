@@ -164,28 +164,46 @@ impl SessionPlayers {
     where
         B: serde::Serialize + DynamicType + Sync,
     {
-        let mut retried = false;
-        loop {
-            let connection = self.connection().await?;
-            let call = connection.call_method(Some(name), path, Some(interface), method, body);
-            let error = match within(call).await? {
-                Ok(reply) => return Ok(reply),
-                Err(error) => error,
-            };
-            if matches!(error, zbus::Error::MethodError(..)) {
-                return Err(flat(error));
-            }
-            // A call can fail before `is_closed` tells it, so this connection
-            // must not serve the next call.
-            *self.connection.lock().await = None;
-            if retried {
-                return Err(flat(error));
-            }
-            debug!("The connection to the session bus closed: {}", error);
-            retried = true;
+        match self.call_once(name, path, interface, method, body).await {
+            Err(error) if error.is::<Closed>() => {
+                debug!("{}", error);
+                self.call_once(name, path, interface, method, body).await
+            },
+            result => result,
+        }
+    }
+
+    /// Call a method. The error is [`Closed`] when the connection closed
+    /// before the answer, so the method can have run.
+    async fn call_once<B>(
+        &self,
+        name: &str,
+        path: &str,
+        interface: &str,
+        method: &str,
+        body: &B,
+    ) -> Result<zbus::Message>
+    where
+        B: serde::Serialize + DynamicType + Sync,
+    {
+        let connection = self.connection().await?;
+        let call = connection.call_method(Some(name), path, Some(interface), method, body);
+        match within(call).await? {
+            Ok(reply) => Ok(reply),
+            Err(error @ zbus::Error::MethodError(..)) => Err(flat(error)),
+            Err(error) => {
+                // A call can fail before `is_closed` tells it, so this
+                // connection must not serve the next call.
+                *self.connection.lock().await = None;
+                Err(Closed(error.to_string()).into())
+            },
         }
     }
 }
+
+#[derive(Debug, thiserror::Error)]
+#[error("the connection to the session bus closed: {0}")]
+struct Closed(String);
 
 #[async_trait]
 impl Players for SessionPlayers {
@@ -218,7 +236,20 @@ impl Players for SessionPlayers {
     }
 
     async fn play(&self, name: &str) -> Result<()> {
-        self.call(name, OBJECT, PLAYER, "Play", &()).await.map(drop)
+        let play = || self.call_once(name, OBJECT, PLAYER, "Play", &());
+        match play().await {
+            // Play also starts a stopped player. The first call can have run,
+            // and the user can have stopped the player since.
+            Err(error) if error.is::<Closed>() => {
+                debug!("{}", error);
+                match self.status(name).await? {
+                    Playback::Paused => play().await.map(drop),
+                    Playback::Playing => Ok(()),
+                    Playback::Stopped => Err(anyhow!("the player stopped")),
+                }
+            },
+            result => result.map(drop),
+        }
     }
 }
 
@@ -500,7 +531,9 @@ mod tests {
     struct BusState {
         status: String,
         opened: usize,
-        close_before_answer: bool,
+        /// The next command gets no answer, because the connection closes. It
+        /// leaves the player at this status.
+        lost_answer: Option<&'static str>,
         connections: Vec<Connection>,
     }
 
@@ -591,12 +624,13 @@ mod tests {
 
     impl PlayerObject {
         async fn enter(&self, status: &str, connection: &Connection) {
-            let close = {
+            let lost_answer = {
                 let mut state = self.0.lock();
-                state.status = status.to_string();
-                std::mem::take(&mut state.close_before_answer)
+                let lost_answer = state.lost_answer.take();
+                state.status = lost_answer.unwrap_or(status).to_string();
+                lost_answer
             };
-            if close {
+            if lost_answer.is_some() {
                 connection.clone().close().await.unwrap();
             }
         }
@@ -662,13 +696,37 @@ mod tests {
     async fn a_player_resumes_when_the_connection_closes_before_its_answer() {
         let bus = FakeBus::with_a_player_that_plays();
         let players = bus.players();
-        bus.state.lock().close_before_answer = true;
+        bus.state.lock().lost_answer = Some("Paused");
         let paused = pause_playing(&players).await;
         assert_eq!(paused, vec![VLC.to_string()]);
         assert_eq!(bus.status(), "Paused");
 
         resume_paused(&players, paused).await;
         assert_eq!(bus.status(), "Playing");
+        assert_eq!(bus.opened(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_player_resumes_when_the_connection_closes_before_it_plays() {
+        let bus = FakeBus::with_a_player_that_plays();
+        let players = bus.players();
+        let paused = pause_playing(&players).await;
+        bus.state.lock().lost_answer = Some("Paused");
+
+        resume_paused(&players, paused).await;
+        assert_eq!(bus.status(), "Playing");
+        assert_eq!(bus.opened(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_player_stopped_after_a_lost_answer_stays_stopped() {
+        let bus = FakeBus::with_a_player_that_plays();
+        let players = bus.players();
+        let paused = pause_playing(&players).await;
+        bus.state.lock().lost_answer = Some("Stopped");
+
+        resume_paused(&players, paused).await;
+        assert_eq!(bus.status(), "Stopped");
         assert_eq!(bus.opened(), 2);
     }
 
