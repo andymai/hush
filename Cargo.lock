@@ -2273,7 +2273,7 @@ dependencies = [
  "x11rb 0.14.0",
  "xkbcommon-dl",
  "xkeysym",
- "zbus 5.19.0",
+ "zbus 6.9.0",
 ]
 
 [[package]]
@@ -6542,7 +6542,6 @@ dependencies = [
  "rustix 1.1.6",
  "serde",
  "serde_repr",
- "tokio",
  "tracing",
  "uds_windows",
  "uuid",

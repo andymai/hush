@@ -18,7 +18,7 @@ use tokio::sync::mpsc as async_mpsc;
 use tokio::sync::Mutex;
 use tracing::{debug, info, warn};
 use zbus::connection::Builder;
-use zbus::zvariant::{DynamicType, OwnedValue};
+use zbus::zvariant::{DynamicType, OwnedVariant};
 use zbus::{Address, Connection};
 
 const PREFIX: &str = "org.mpris.MediaPlayer2.";
@@ -144,8 +144,8 @@ impl SessionPlayers {
 
     async fn open(&self) -> zbus::Result<Connection> {
         let builder = match &self.address {
-            Some(address) => Builder::address(address.clone())?,
-            None => Builder::session()?,
+            Some(address) => Builder::address(address.clone()),
+            None => Builder::session(),
         };
         builder.build().await
     }
@@ -225,7 +225,7 @@ impl Players for SessionPlayers {
         let reply = self
             .call(name, OBJECT, PROPERTIES, "Get", &(PLAYER, "PlaybackStatus"))
             .await?;
-        let value: OwnedValue = reply.body().deserialize()?;
+        let value: OwnedVariant = reply.body().deserialize()?;
         Playback::parse(&String::try_from(value)?)
     }
 
@@ -557,14 +557,11 @@ mod tests {
                 let state = state.clone();
                 async move {
                     while let Ok((stream, _)) = listener.accept().await {
-                        let connection = Builder::unix_stream(stream)
+                        let connection = Builder::unix_stream(stream.into_std().unwrap())
                             .server(zbus::Guid::generate())
-                            .unwrap()
                             .p2p()
                             .serve_at("/org/freedesktop/DBus", BusObject)
-                            .unwrap()
                             .serve_at(OBJECT, PlayerObject(state.clone()))
-                            .unwrap()
                             .build()
                             .await
                             .unwrap();
