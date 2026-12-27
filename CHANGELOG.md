@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.1](https://github.com/andymai/hush/compare/v1.22.0...v1.22.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **audio:** reconnect to the session bus when the media connection closes ([03dc85b](https://github.com/andymai/hush/commit/03dc85b7685cc993fe80f4aa1809c7b1c5899dad))
+
 ## [1.22.0](https://github.com/andymai/hush/compare/v1.21.4...v1.22.0) (2026-12-26)
 
 
