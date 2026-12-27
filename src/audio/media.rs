@@ -15,10 +15,11 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc as async_mpsc;
-use tokio::sync::OnceCell;
+use tokio::sync::Mutex;
 use tracing::{debug, info, warn};
+use zbus::connection::Builder;
 use zbus::zvariant::{DynamicType, OwnedValue};
-use zbus::Connection;
+use zbus::{Address, Connection};
 
 const PREFIX: &str = "org.mpris.MediaPlayer2.";
 // playerctld sends each call on to the player that played last, so through
@@ -121,23 +122,41 @@ pub async fn resume_paused<P: Players + ?Sized>(players: &P, paused: Vec<String>
     }
 }
 
-/// The players on the session bus. The connection opens at the first call,
-/// and a failed connection tries again at the next call.
+/// The players on the session bus. The connection opens at the first call.
+/// After it fails to open, or closes, the next call opens a new one.
 #[derive(Default)]
 pub struct SessionPlayers {
-    connection: OnceCell<Connection>,
+    /// The bus to use, if not the session bus.
+    address: Option<Address>,
+    connection: Mutex<Option<Connection>>,
 }
 
 impl SessionPlayers {
-    async fn connection(&self) -> Result<&Connection> {
-        self.connection
-            .get_or_try_init(|| async { within(Connection::session()).await })
-            .await
+    async fn connection(&self) -> Result<Connection> {
+        let mut current = self.connection.lock().await;
+        if let Some(connection) = current.as_ref().filter(|open| !open.is_closed()) {
+            return Ok(connection.clone());
+        }
+        let connection = within(self.open()).await?.map_err(flat)?;
+        *current = Some(connection.clone());
+        Ok(connection)
     }
 
+    async fn open(&self) -> zbus::Result<Connection> {
+        let builder = match &self.address {
+            Some(address) => Builder::address(address.clone())?,
+            None => Builder::session()?,
+        };
+        builder.build().await
+    }
+
+    /// Call a method. If the connection closes before the answer, the call
+    /// runs once more on a new connection. Only methods that do no harm when
+    /// they run twice can use it.
     async fn call<B>(
         &self,
         name: &str,
+        path: &str,
         interface: &str,
         method: &str,
         body: &B,
@@ -145,50 +164,73 @@ impl SessionPlayers {
     where
         B: serde::Serialize + DynamicType + Sync,
     {
-        let connection = self.connection().await?;
-        within(connection.call_method(Some(name), OBJECT, Some(interface), method, body)).await
+        let mut retried = false;
+        loop {
+            let connection = self.connection().await?;
+            let call = connection.call_method(Some(name), path, Some(interface), method, body);
+            let error = match within(call).await? {
+                Ok(reply) => return Ok(reply),
+                Err(error) => error,
+            };
+            if matches!(error, zbus::Error::MethodError(..)) {
+                return Err(flat(error));
+            }
+            // A call can fail before `is_closed` tells it, so this connection
+            // must not serve the next call.
+            *self.connection.lock().await = None;
+            if retried {
+                return Err(flat(error));
+            }
+            debug!("The connection to the session bus closed: {}", error);
+            retried = true;
+        }
     }
 }
 
 #[async_trait]
 impl Players for SessionPlayers {
     async fn names(&self) -> Result<Vec<String>> {
-        let connection = self.connection().await?;
-        let reply = within(connection.call_method(
-            Some("org.freedesktop.DBus"),
-            "/org/freedesktop/DBus",
-            Some("org.freedesktop.DBus"),
-            "ListNames",
-            &(),
-        ))
-        .await?;
+        let reply = self
+            .call(
+                "org.freedesktop.DBus",
+                "/org/freedesktop/DBus",
+                "org.freedesktop.DBus",
+                "ListNames",
+                &(),
+            )
+            .await?;
         let names: Vec<String> = reply.body().deserialize()?;
         Ok(names.into_iter().filter(|name| is_player(name)).collect())
     }
 
     async fn status(&self, name: &str) -> Result<Playback> {
         let reply = self
-            .call(name, PROPERTIES, "Get", &(PLAYER, "PlaybackStatus"))
+            .call(name, OBJECT, PROPERTIES, "Get", &(PLAYER, "PlaybackStatus"))
             .await?;
         let value: OwnedValue = reply.body().deserialize()?;
         Playback::parse(&String::try_from(value)?)
     }
 
     async fn pause(&self, name: &str) -> Result<()> {
-        self.call(name, PLAYER, "Pause", &()).await.map(drop)
+        self.call(name, OBJECT, PLAYER, "Pause", &())
+            .await
+            .map(drop)
     }
 
     async fn play(&self, name: &str) -> Result<()> {
-        self.call(name, PLAYER, "Play", &()).await.map(drop)
+        self.call(name, OBJECT, PLAYER, "Play", &()).await.map(drop)
     }
 }
 
-async fn within<T>(call: impl Future<Output = zbus::Result<T>>) -> Result<T> {
+async fn within<T>(call: impl Future<Output = T>) -> Result<T> {
     tokio::time::timeout(CALL_TIMEOUT, call)
         .await
-        .map_err(|_| anyhow!("no answer in {} ms", CALL_TIMEOUT.as_millis()))?
-        // A zbus error already shows its source, which `{:#}` would repeat.
-        .map_err(|e| anyhow!("{}", e))
+        .map_err(|_| anyhow!("no answer in {} ms", CALL_TIMEOUT.as_millis()))
+}
+
+/// A zbus error already shows its source, which `{:#}` would repeat.
+fn flat(error: zbus::Error) -> anyhow::Error {
+    anyhow!("{}", error)
 }
 
 /// Connect to the session bus and count the media players on it.
@@ -452,6 +494,182 @@ mod tests {
         async fn play(&self, name: &str) -> Result<()> {
             self.command("play", name, Playback::Playing)
         }
+    }
+
+    #[derive(Default)]
+    struct BusState {
+        status: String,
+        opened: usize,
+        close_before_answer: bool,
+        connections: Vec<Connection>,
+    }
+
+    /// A bus with one player on it, at a socket of its own.
+    struct FakeBus {
+        address: Address,
+        state: Arc<Mutex<BusState>>,
+        _dir: tempfile::TempDir,
+    }
+
+    impl FakeBus {
+        fn with_a_player_that_plays() -> Self {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("bus");
+            let listener = tokio::net::UnixListener::bind(&path).unwrap();
+            let state = Arc::new(Mutex::new(BusState {
+                status: "Playing".to_string(),
+                ..BusState::default()
+            }));
+            tokio::spawn({
+                let state = state.clone();
+                async move {
+                    while let Ok((stream, _)) = listener.accept().await {
+                        let connection = Builder::unix_stream(stream)
+                            .server(zbus::Guid::generate())
+                            .unwrap()
+                            .p2p()
+                            .serve_at("/org/freedesktop/DBus", BusObject)
+                            .unwrap()
+                            .serve_at(OBJECT, PlayerObject(state.clone()))
+                            .unwrap()
+                            .build()
+                            .await
+                            .unwrap();
+                        let mut state = state.lock();
+                        state.opened += 1;
+                        state.connections.push(connection);
+                    }
+                }
+            });
+            Self {
+                address: format!("unix:path={}", path.display())
+                    .as_str()
+                    .try_into()
+                    .unwrap(),
+                state,
+                _dir: dir,
+            }
+        }
+
+        fn players(&self) -> SessionPlayers {
+            SessionPlayers {
+                address: Some(self.address.clone()),
+                ..SessionPlayers::default()
+            }
+        }
+
+        async fn close_connections(&self) {
+            let connections = std::mem::take(&mut self.state.lock().connections);
+            for connection in connections {
+                connection.close().await.unwrap();
+            }
+        }
+
+        fn status(&self) -> String {
+            self.state.lock().status.clone()
+        }
+
+        fn opened(&self) -> usize {
+            self.state.lock().opened
+        }
+    }
+
+    struct BusObject;
+
+    #[zbus::interface(name = "org.freedesktop.DBus")]
+    impl BusObject {
+        fn hello(&self) -> &str {
+            ":1.1"
+        }
+
+        fn list_names(&self) -> Vec<&str> {
+            vec![VLC]
+        }
+    }
+
+    struct PlayerObject(Arc<Mutex<BusState>>);
+
+    impl PlayerObject {
+        async fn enter(&self, status: &str, connection: &Connection) {
+            let close = {
+                let mut state = self.0.lock();
+                state.status = status.to_string();
+                std::mem::take(&mut state.close_before_answer)
+            };
+            if close {
+                connection.clone().close().await.unwrap();
+            }
+        }
+    }
+
+    #[zbus::interface(name = "org.mpris.MediaPlayer2.Player")]
+    impl PlayerObject {
+        #[zbus(property)]
+        fn playback_status(&self) -> String {
+            self.0.lock().status.clone()
+        }
+
+        async fn pause(&self, #[zbus(connection)] connection: &Connection) {
+            self.enter("Paused", connection).await;
+        }
+
+        async fn play(&self, #[zbus(connection)] connection: &Connection) {
+            self.enter("Playing", connection).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn takes_share_one_connection_while_it_is_open() {
+        let bus = FakeBus::with_a_player_that_plays();
+        let players = bus.players();
+        for _ in 0..2 {
+            let paused = pause_playing(&players).await;
+            assert_eq!(bus.status(), "Paused");
+            resume_paused(&players, paused).await;
+            assert_eq!(bus.status(), "Playing");
+        }
+        assert_eq!(bus.opened(), 1);
+    }
+
+    #[tokio::test]
+    async fn the_next_take_opens_a_new_connection_when_the_last_one_closed() {
+        let bus = FakeBus::with_a_player_that_plays();
+        let players = bus.players();
+        let paused = pause_playing(&players).await;
+        resume_paused(&players, paused).await;
+        bus.close_connections().await;
+
+        let paused = pause_playing(&players).await;
+        assert_eq!(paused, vec![VLC.to_string()]);
+        assert_eq!(bus.status(), "Paused");
+        assert_eq!(bus.opened(), 2);
+    }
+
+    #[tokio::test]
+    async fn players_resume_when_the_connection_closes_during_the_take() {
+        let bus = FakeBus::with_a_player_that_plays();
+        let players = bus.players();
+        let paused = pause_playing(&players).await;
+        assert_eq!(bus.status(), "Paused");
+        bus.close_connections().await;
+
+        resume_paused(&players, paused).await;
+        assert_eq!(bus.status(), "Playing");
+        assert_eq!(bus.opened(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_player_resumes_when_the_connection_closes_before_its_answer() {
+        let bus = FakeBus::with_a_player_that_plays();
+        let players = bus.players();
+        bus.state.lock().close_before_answer = true;
+        let paused = pause_playing(&players).await;
+        assert_eq!(paused, vec![VLC.to_string()]);
+        assert_eq!(bus.status(), "Paused");
+
+        resume_paused(&players, paused).await;
+        assert_eq!(bus.status(), "Playing");
+        assert_eq!(bus.opened(), 2);
     }
 
     fn at(base: Instant, ms: u64) -> Instant {
