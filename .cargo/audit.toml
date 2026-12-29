@@ -1,3 +1,0 @@
-# The same accepted advisory as deny.toml and osv-scanner.toml, which give the reason.
-[advisories]
-ignore = ["RUSTSEC-2026-0724"]

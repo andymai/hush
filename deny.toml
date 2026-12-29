@@ -8,7 +8,6 @@ unmaintained = "workspace"
 yanked = "warn"
 ignore = [
   { id = "RUSTSEC-2026-0543", reason = "unmaintained chrono, a direct dependency for DateTime<Utc> timestamps; no fixed release; removed when hush moves off chrono" },
-  { id = "RUSTSEC-2026-0724", reason = "zbus 5 via accesskit_unix and atspi: used only by the settings window, on the user's session and accessibility buses; removed when they move to zbus 6" },
 ]
 
 [licenses]
