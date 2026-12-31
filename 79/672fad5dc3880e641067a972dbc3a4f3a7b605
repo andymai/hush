@@ -1,0 +1,19 @@
+package-lock.json
+  s_bfdfdf15f96b8c::t_4261cc450c6792 736-738
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "79672fad5dc3880e641067a972dbc3a4f3a7b605",
+  "prompts": {},
+  "sessions": {
+    "s_bfdfdf15f96b8c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "208613a7-a568-47f1-be48-04be19d5eb3c",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
