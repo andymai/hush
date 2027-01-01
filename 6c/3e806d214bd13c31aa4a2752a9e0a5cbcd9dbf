@@ -1,0 +1,19 @@
+Cargo.lock
+  s_b7bce04ab370ea::t_b7185c99917894 97,332,491,506,2276,2676,3026,3579,6521,6523,6549,6556,6558,6575,6578,6609,6611,6624,6626,6647,6649,6775,6777,6790,6792,6824,6826,6830,6844
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6c3e806d214bd13c31aa4a2752a9e0a5cbcd9dbf",
+  "prompts": {},
+  "sessions": {
+    "s_b7bce04ab370ea": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dcdb33f1-b190-46a2-a8ac-feae70158da6",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
